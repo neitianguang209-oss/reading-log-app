@@ -1682,7 +1682,7 @@
 
         <label class="field-label">書き方<span class="opt">任意</span></label>
         <div class="status-row" id="styleChipRow"></div>
-        <p class="field-note">判型は本の形、書き方は中身の組み立てです。小説は長編・短編・短編集、それ以外の本は「一冊一テーマ」（一冊通して一つの話）・「単元ごと」（数ページで一つの項目）・「エッセイ」から選べます。短編集を選ぶと、感想の下に各話のメモ欄が出ます。</p>
+        <p class="field-note">判型は本の形、書き方は中身の組み立てです。小説は長編・短編・短編集・連作短編集（話どうしがつながっている短編集）、それ以外の本は「一冊一テーマ」（一冊通して一つの話）・「単元ごと」（数ページで一つの項目）・「エッセイ」から選べます。短編集・連作短編集を選ぶと、感想の下に各話のメモ欄が出ます。</p>
 
         <div class="field-label-row">
           <label class="field-label">あらすじ<span class="opt">任意・人に見せるとき用</span></label>
@@ -2405,8 +2405,10 @@
   const FORMATS = [['shinsho', '新書'], ['tankobon', '単行本'], ['bunko', '文庫']];
   // 小説は長編／短編／短編集。それ以外の本は、一冊通して一つのテーマか、
   // 数ページで一つの単元が読み切りになっているか、エッセイか
-  const NOVEL_STYLES = ['long', 'single', 'short'];
-  const STYLES = [['long', '長編'], ['single', '短編'], ['short', '短編集'], ['theme', '一冊一テーマ'], ['unit', '単元ごと'], ['essay', 'エッセイ']];
+  const NOVEL_STYLES = ['long', 'single', 'short', 'linked'];
+  // 各話のメモ欄を出す書き方(短編集・連作短編集)
+  const isStoryStyle = s => s === 'short' || s === 'linked';
+  const STYLES = [['long', '長編'], ['single', '短編'], ['short', '短編集'], ['linked', '連作短編集'], ['theme', '一冊一テーマ'], ['unit', '単元ごと'], ['essay', 'エッセイ']];
   function allowedStyles(majorId){
     const major = majorId ? findMajor(majorId) : null;
     if(!major) return STYLES;
@@ -5164,7 +5166,7 @@
           findTextHTML(b.recommend) + '</div></div>';
       }
       if(impressionsToShow.length){
-        html += '<div class="ic-label">' + (b.style === 'short' && stories.length ? '全体の感想' : '感想') + '</div>';
+        html += '<div class="ic-label">' + (isStoryStyle(b.style) && stories.length ? '全体の感想' : '感想') + '</div>';
         impressionsToShow.forEach((imp, i) => {
           const label = (i + 1) + '回目の感想' + (imp.date ? '（' + formatDate(imp.date) + '）' : '');
           html += '<div class="impression-entry" data-find-key="impression:' + i + '"><div class="impression-entry-label">' + escapeHTML(label) + '</div>' +
@@ -6011,9 +6013,9 @@
   function updateStoryFieldVisibility(){
     const hasCards = document.querySelectorAll('#storyList .story-card').length > 0;
     document.getElementById('storyField').style.display =
-      (selectedStyle === 'short' || hasCards) ? '' : 'none';
+      (isStoryStyle(selectedStyle) || hasCards) ? '' : 'none';
     // 短編集では各話の感想と分けて、本全体の感想として書いてもらう
-    document.getElementById('impressionLabel').innerHTML = selectedStyle === 'short'
+    document.getElementById('impressionLabel').innerHTML = isStoryStyle(selectedStyle)
       ? '全体の感想<span class="opt">本全体を通して感じたこと</span>'
       : '感想<span class="opt">読むたびに追加できます</span>';
   }
@@ -7819,6 +7821,7 @@
   function guessStyle(book, guess, major){
     const text = [book.title, book.series, book.volume, book.description].join('\n');
     if(isNovelMajor(major)){
+      if(/連作短編|連作短篇/.test(text)) return 'linked';
       return /短編|短篇|作品集|傑作選|アンソロジー/.test(text) ? 'short' : 'long';
     }
     if(!major) return null;
@@ -7967,7 +7970,8 @@
   }
   // 書き方：「連作短編集」「長編小説」のような言葉から
   function novelStyleFromText(text){
-    if(/連作短編|連作短篇|短編集|短篇集|作品集|アンソロジー/.test(text)) return 'short';
+    if(/連作短編|連作短篇/.test(text)) return 'linked';
+    if(/短編集|短篇集|作品集|アンソロジー/.test(text)) return 'short';
     if(/長編|長篇/.test(text)) return 'long';
     if(/短編小説|短篇小説|中編小説|中篇小説/.test(text)) return 'single';
     return null;
@@ -7991,7 +7995,7 @@
     type: 'object',
     properties: {
       genres: { type: 'array', items: { type: 'string' } },
-      form: { type: 'string', enum: ['long', 'single', 'short', ''] }
+      form: { type: 'string', enum: ['long', 'single', 'short', 'linked', ''] }
     },
     required: ['genres']
   };
@@ -8019,7 +8023,7 @@
       'Allowed genres (copy these exact strings): ' + allowed.join(' / '),
       'Return JSON {"genres": [...], "form": "..."}:',
       '- genres: 1 to 3 allowed genres, the most central first. Judge by what the story is mainly about (e.g. 青春 for school or youth stories, 家族 for parent-child or family stories, お仕事 for stories centered on a job or workplace). Do not add a genre for a minor element.',
-      '- form: "long" for one novel-length story, "single" for one short story or novella, "short" for a collection of stories (including 連作短編集), "" if unsure.',
+      '- form: "long" for one novel-length story, "single" for one short story or novella, "short" for a collection of independent stories, "linked" for 連作短編集 (linked stories sharing characters/world, or a thread running through the stories), "" if unsure.',
       'If you do not know this book and the material above is too thin to judge, return an empty genres list.'
     ].filter(Boolean).join('\n');
     const job = {
@@ -8101,7 +8105,7 @@
       const m = findMinorByLabel(novel, '海外文学');
       if(m) labels.push(m.label);
     }
-    const style = (['long', 'single', 'short'].includes(aiForm) ? aiForm : null) ||
+    const style = (['long', 'single', 'short', 'linked'].includes(aiForm) ? aiForm : null) ||
       (wiki && novelStyleFromText(wiki.extract)) ||
       novelStyleFromText([title, desc].join('\n')) || null;
     return { labels, style, via, wikiTitle: wiki ? wiki.title : '' };
