@@ -1416,10 +1416,10 @@
       <p class="cover-hint" style="margin-bottom:20px;">同じメールアドレスとパスワードでログインすると、他の端末と記録が自動で同期されます。</p>
 
       <label class="field-label first">メールアドレス</label>
-      <input type="email" id="authEmailInput" placeholder="you@example.com">
+      <input type="email" id="authEmailInput" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
 
       <label class="field-label">パスワード</label>
-      <input type="password" id="authPasswordInput" placeholder="6文字以上">
+      <input type="password" id="authPasswordInput" placeholder="6文字以上" autocomplete="current-password">
 
       <div class="field-msg error" id="authError" style="margin-top:10px;">
         <span>⚠</span><span></span>
@@ -1427,6 +1427,7 @@
 
       <button class="save-btn" id="authLoginBtn" type="button" style="margin-top:22px;">ログイン</button>
       <button class="save-btn secondary" id="authSignupBtn" type="button" style="margin-top:10px;">新規登録してはじめる</button>
+      <button class="text-btn" id="authResetBtn" type="button" style="margin-top:14px;background:none;border:0;color:inherit;opacity:.7;text-decoration:underline;font-size:13px;">パスワードを忘れたとき</button>
     </div>
   </div>
 
@@ -2139,8 +2140,15 @@
     SYNC_FIELDS.forEach(f => { o[f] = syncValue(stored, f); });
     SYNC_PLUS_FIELDS.forEach(f => { o['plus.' + f] = p[f]; });
     o.price = p.price;
+    o.cover = coverSig(stored.cover);
     return o;
   }
+  // 表紙は画像そのもの(数十KB)を控えに入れず、見分けられる短い印にして比べる
+  function coverSig(c){
+    if(!c || typeof c !== 'string') return '';
+    return c.startsWith('data:') ? 'data:' + c.length + ':' + c.slice(-32) : c;
+  }
+  const coverUsable = c => typeof c === 'string' && /^(https:\/\/|data:image\/)/.test(c);
   function readSyncBase(){
     try{ return JSON.parse(localStorage.getItem(SYNC_BASE_KEY) || 'null'); }catch(e){ return null; }
   }
@@ -2156,8 +2164,10 @@
       const before = base && base.books ? base.books[r.id] : null;
       const l = books.find(b => b.id === r.id);
       if(!l){
-        // クラウド側で新しく足された本だけを加える（前に送ったことがある本・消した本は戻さない）
-        if(!base || before || deleted.has(r.id)) return;
+        // クラウド側で新しく足された本だけを加える（前に送ったことがある本・消した本は戻さない）。
+        // この端末で初めて同期するとき(base なし)も、クラウドにしかない本は加える
+        // （以前はここで捨ててから丸ごと書き戻していたので、Muse が足した本が消えていた）
+        if(before || deleted.has(r.id)) return;
         const added = normalizeAndMigrateBook(r, books.length, books.length + 1).book;
         if(added.cover && !/^(https:|data:image\/)/.test(added.cover)) added.cover = null;
         books.push(added);
@@ -2188,6 +2198,13 @@
             priceChecked: true, priceVer: 2, priceAt: rp.priceAt || Date.now() });
           touched = true;
         }
+      }
+      // 表紙：クラウドで差し替えられていれば取り込む。控えに表紙の印がまだ無い(この版より前の)ときは
+      // 端末の今の表紙を基準とみなす（端末の変更は数秒で送られているので）
+      if(coverUsable(r.cover)){
+        const rs = coverSig(r.cover), ls2 = coverSig(l.cover);
+        const bs = before && ('cover' in before) ? before.cover : ls2;
+        if(rs !== ls2 && rs !== bs && (ls2 === bs || !ls2)){ l.cover = r.cover; touched = true; }
       }
       if(touched) changed.push(l);
     });
@@ -2251,6 +2268,23 @@
     try{ localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ updatedAt: rows[0].updated_at, books: snap, extra: extra })); }catch(e){ console.warn('同期の控えを保存できませんでした', e); }
   }
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') scheduleCloudBackup(); });
+  /* 2026-11-27：クラウド(Muse など)で書き換えたら、開いている画面にもすぐ出るように。
+     開いている間は20秒ごとに「最後に書き換わった時刻」だけを見て(数十バイト)、
+     前回と違うときだけ中身を取り込む。編集中・裏に回っている間は見ない。 */
+  const CLOUD_WATCH_MS = 20000;
+  async function watchCloudOnce(){
+    if(document.visibilityState !== 'visible' || !booksSynced || syncRunning || formIsOpen()) return;
+    if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || navigator.onLine === false) return;
+    try{
+      const res = await fetch(BACKUP_URL + '?app=eq.reading-log&select=updated_at',
+        { headers: { 'apikey': BACKUP_KEY, 'Authorization': 'Bearer ' + BACKUP_KEY }, cache: 'no-store' });
+      if(!res.ok) return;
+      const head = (await res.json())[0];
+      const base = readSyncBase();
+      if(head && (!base || head.updated_at !== base.updatedAt)) sendCloudBackup();
+    }catch(e){}
+  }
+  setInterval(watchCloudOnce, CLOUD_WATCH_MS);
 
   /* ---------- Firebase（端末間同期） ----------
      firebaseConfigはFirebaseコンソール「プロジェクトの設定 > 全般 >
@@ -7268,22 +7302,61 @@
       case 'auth/invalid-credential': return 'メールアドレスまたはパスワードが正しくありません。';
       case 'auth/email-already-in-use': return 'このメールアドレスは既に登録されています。ログインをお試しください。';
       case 'auth/weak-password': return 'パスワードは6文字以上にしてください。';
-      default: return '通信エラーが発生しました。もう一度お試しください。';
+      case 'auth/missing-password': return 'パスワードを入れてください。';
+      case 'auth/missing-email': return 'メールアドレスを入れてください。';
+      case 'auth/too-many-requests': return '続けて失敗したため、しばらく止められています。数分おくか「パスワードを忘れたとき」から入り直してください。';
+      case 'auth/network-request-failed': return '通信できませんでした。電波の良い場所でもう一度お試しください。';
+      case 'auth/user-disabled': return 'このアカウントは使えない状態です。';
+      default: return '通信エラーが発生しました。もう一度お試しください。（' + (err && err.code || '不明') + '）';
     }
   }
-  document.getElementById('authLoginBtn').addEventListener('click', () => {
-    if(!auth){ showAuthError('現在クラウド同期に接続できません。ネットワーク状況を確認し、再読み込みしてもう一度お試しください。'); return; }
+  /* 2026-11-27：ログインに成功しても画面が進まないことがあった。
+     ログイン状態の変化を受け取る処理が起動時の1回目しか動かない作りだったため。
+     いまは onAuthChanged が毎回受け取り、ボタンは押している間「つないでいます…」にする。
+     成功後も画面が変わらなければ、ここで直接ホームへ進める（念のための保険）。 */
+  // メールの見た目の揺れ（全角・前後の空白・大文字）をならす
+  const normEmail = s => String(s || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+  function readAuthInputs(){
+    const emailEl = document.getElementById('authEmailInput');
+    const email = normEmail(emailEl.value);
+    emailEl.value = email;
+    return { email, password: document.getElementById('authPasswordInput').value };
+  }
+  function authBusy(on){
+    ['authLoginBtn', 'authSignupBtn'].forEach(id => {
+      const b = document.getElementById(id);
+      if(!b.dataset.label) b.dataset.label = b.textContent;
+      b.disabled = on;
+      b.textContent = on ? 'つないでいます…' : b.dataset.label;
+    });
+  }
+  function runAuth(kind){
+    if(!auth){
+      // オフライン表示から来たときは、Firebase を読み込み直してからもう一度押してもらう
+      showAuthError('クラウドに接続し直しています。数秒後にもう一度押してください。');
+      offlineFallback = true; handleBackOnline();
+      return;
+    }
     clearAuthError();
-    const email = document.getElementById('authEmailInput').value.trim();
-    const password = document.getElementById('authPasswordInput').value;
-    auth.signInWithEmailAndPassword(email, password).catch(err => showAuthError(mapAuthError(err)));
-  });
-  document.getElementById('authSignupBtn').addEventListener('click', () => {
-    if(!auth){ showAuthError('現在クラウド同期に接続できません。ネットワーク状況を確認し、再読み込みしてもう一度お試しください。'); return; }
-    clearAuthError();
-    const email = document.getElementById('authEmailInput').value.trim();
-    const password = document.getElementById('authPasswordInput').value;
-    auth.createUserWithEmailAndPassword(email, password).catch(err => showAuthError(mapAuthError(err)));
+    const { email, password } = readAuthInputs();
+    if(!email){ showAuthError('メールアドレスを入れてください。'); return; }
+    if(!password){ showAuthError('パスワードを入れてください。'); return; }
+    authBusy(true);
+    const p = kind === 'signup' ? auth.createUserWithEmailAndPassword(email, password) : auth.signInWithEmailAndPassword(email, password);
+    p.then(cred => { if(cred && cred.user) handleAuthUser(cred.user); })
+      .catch(err => showAuthError(mapAuthError(err)))
+      .then(() => authBusy(false));
+  }
+  document.getElementById('authLoginBtn').addEventListener('click', () => runAuth('login'));
+  document.getElementById('authSignupBtn').addEventListener('click', () => runAuth('signup'));
+  document.getElementById('authPasswordInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing) runAuth('login'); });
+  document.getElementById('authResetBtn').addEventListener('click', () => {
+    if(!auth){ showAuthError('クラウドに接続できていません。少し待ってからもう一度押してください。'); return; }
+    const { email } = readAuthInputs();
+    if(!email){ showAuthError('先にメールアドレスを入れてから押してください。'); return; }
+    auth.sendPasswordResetEmail(email)
+      .then(() => { showAuthError('パスワードを決め直すメールを送りました（迷惑メールも確認してください）。'); })
+      .catch(err => showAuthError(mapAuthError(err)));
   });
   document.getElementById('logoutBtn').addEventListener('click', () => {
     if(!currentUser){
@@ -7327,6 +7400,7 @@
   function enterOfflineMode(reason){
     offlineFallback = true;
     currentUser = null;
+    syncedUid = null;
     if(unsubscribeBooksListener){ unsubscribeBooksListener(); unsubscribeBooksListener = null; }
     goHome();
     showSyncBanner(reason || 'クラウド同期に接続できません。この端末内の記録のみで表示しています。', true);
@@ -7382,6 +7456,29 @@
     if(document.visibilityState === 'visible') handleBackOnline();
   });
 
+  let authUnsub = null;
+  let syncedUid = null;   // いまクラウドとつないでいるアカウント（同じ人で二重に始めない）
+  function handleAuthUser(user){
+    currentUser = user;
+    offlineFallback = false;
+    hideSyncBanner();
+    if(syncedUid === user.uid){
+      if(document.getElementById('screenAuth').classList.contains('active')) goHome();
+      return;
+    }
+    syncedUid = user.uid;
+    startCloudSync(user);
+    flushPendingCloud();
+  }
+  function handleAuthSignedOut(){
+    currentUser = null;
+    syncedUid = null;
+    if(unsubscribeBooksListener){ unsubscribeBooksListener(); unsubscribeBooksListener = null; }
+    document.getElementById('authEmailInput').value = '';
+    document.getElementById('authPasswordInput').value = '';
+    clearAuthError();
+    showScreen('Auth');
+  }
   function bootApp(){
     let settled = false;
     const bootTimeout = setTimeout(() => {
@@ -7417,22 +7514,17 @@
       return;
     }
 
-    auth.onAuthStateChanged(user => {
-      if(settled) return;   // タイムアウト後にオフライン表示へ切り替え済みなら、遅れて届いた結果は無視する
-      settled = true;
-      clearTimeout(bootTimeout);
-      currentUser = user;
-      if(user){
-        offlineFallback = false;
-        startCloudSync(user);
-        flushPendingCloud();
-      } else {
-        if(unsubscribeBooksListener){ unsubscribeBooksListener(); unsubscribeBooksListener = null; }
-        document.getElementById('authEmailInput').value = '';
-        document.getElementById('authPasswordInput').value = '';
-        clearAuthError();
-        showScreen('Auth');
+    // 前に付けた受け取り口があれば外す（オフラインから戻るたびに増えないように）
+    if(authUnsub){ try{ authUnsub(); }catch(e){} authUnsub = null; }
+    authUnsub = auth.onAuthStateChanged(user => {
+      if(!settled){
+        settled = true;
+        clearTimeout(bootTimeout);
+      } else if(offlineFallback && !user){
+        return;   // 時間切れでオフライン表示にした後に「未ログイン」が届いても、画面は変えない
       }
+      if(user){ handleAuthUser(user); }
+      else { handleAuthSignedOut(); }
     }, err => {
       if(settled) return;
       settled = true;
