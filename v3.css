@@ -54,6 +54,35 @@ body, button, input, textarea, select{ font-family:var(--sans); }
 .bank[data-color="red"]{ --b1:#D92F37; --b2:#FF6B5E; }
 .bank[data-color="mono"]{ --b1:#1F1F1F; --b2:#5C5A56; }
 .bank .frog{ width:84px; right:8px; bottom:-8px; }
+/* 色の地の上でも緑のかえるが見えるように、白いふちを付ける（シール風） */
+.bank .frog{ filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }
+
+/* ---------- ホーム：色つきの読書資産と、かえる ---------- */
+.home-head{ justify-content:flex-start; }
+.home-now-card{ position:relative; margin-top:16px; }
+.home-now-card .frog-peek{ position:absolute; right:18px; top:-40px; width:62px; margin:0; pointer-events:none; }
+.home-bank{ padding:16px 18px 0; }
+.home-bank-top{ min-height:92px; padding-right:92px; }
+.home-bank .k{ display:block; font-size:12px; }
+.home-bank .bal{ font-size:36px; margin-top:2px; }
+.home-bank .sub{ font-size:11.5px; opacity:.9; padding-bottom:10px; }
+.home-bank .frog-coin{ top:10px; bottom:auto; right:12px; width:86px; }
+.home-bank-row{ display:grid; grid-template-columns:1fr 1fr; border-top:1px dashed rgba(255,255,255,.55); }
+.home-bank-row > div{ padding:10px 0 12px; text-align:center; }
+.home-bank-row > div + div{ border-left:1px dashed rgba(255,255,255,.55); }
+.home-bank-row .v{ font-size:23px; font-weight:800; }
+.home-bank-row .v small{ font-size:11px; font-weight:600; margin-left:2px; }
+.no-frog .home-bank-top{ padding-right:0; }
+.no-frog .home-now-card{ margin-top:0; }
+
+/* ---------- 画面のいちばん上の文字が薄くならないように ---------- */
+/* ホーム画面から開くと、iPhoneは上のふちを少しぼかすので、そのぶん下げる */
+@media (display-mode:standalone) and (max-width:480px){
+  .phone{ padding-top:18px; }
+  .reading-overlay{ padding-top:28px; }
+}
+.rec-tabs button, .shelf-tabs button{ color:var(--ink-soft); font-weight:600; }
+.rec-tabs button.on, .shelf-tabs button.on{ color:var(--ink); font-weight:800; }
 .passbook{ border-top:4px solid var(--accent); }
 .ledger td{ border-top:1px dashed var(--accent-line); }
 .ledger .amt{ width:74px; } .ledger .bl{ width:72px; }

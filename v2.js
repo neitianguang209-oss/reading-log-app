@@ -117,6 +117,30 @@ const frogSVG = () => '<svg class="frog" viewBox="130 150 352 372" aria-hidden="
   '<ellipse cx="378" cy="460" rx="23" ry="19" fill="#8CC48A"/>' +
   '</svg>';
 
+// のぞきかえる：カードのふちに手をかけて、顔だけ出す
+const frogPeekSVG = () => '<svg class="frog frog-peek" viewBox="160 156 292 232" aria-hidden="true">' +
+  '<circle cx="238" cy="208" r="44" fill="#8CC48A"/><circle cx="374" cy="208" r="44" fill="#8CC48A"/>' +
+  '<ellipse cx="306" cy="292" rx="130" ry="89" fill="#8CC48A"/>' +
+  '<circle cx="238" cy="210" r="21" fill="#fff"/><circle cx="374" cy="210" r="21" fill="#fff"/>' +
+  '<circle cx="238" cy="214" r="12" fill="#1F3522"/><circle cx="374" cy="214" r="12" fill="#1F3522"/>' +
+  '<circle cx="214" cy="300" r="17" fill="#D9A592"/><circle cx="398" cy="300" r="17" fill="#D9A592"/>' +
+  '<path d="M267 300q39 33 78 0" fill="none" stroke="#1F3522" stroke-width="9" stroke-linecap="round"/>' +
+  '<ellipse cx="226" cy="366" rx="30" ry="21" fill="#7AB578"/><ellipse cx="386" cy="366" rx="30" ry="21" fill="#7AB578"/>' +
+  '</svg>';
+// コインかえる：にっこり目で、読書資産のコインを抱える
+const frogCoinSVG = () => '<svg class="frog frog-coin" viewBox="130 150 352 372" aria-hidden="true">' +
+  '<circle cx="238" cy="208" r="44" fill="#8CC48A"/><circle cx="374" cy="208" r="44" fill="#8CC48A"/>' +
+  '<ellipse cx="306" cy="285" rx="130" ry="89" fill="#8CC48A"/>' +
+  '<path d="M214 214q24-30 48 0M350 214q24-30 48 0" fill="none" stroke="#1F3522" stroke-width="11" stroke-linecap="round"/>' +
+  '<circle cx="214" cy="292" r="17" fill="#D9A592"/><circle cx="398" cy="292" r="17" fill="#D9A592"/>' +
+  '<path d="M270 290q36 44 72 0z" fill="#1F3522" stroke="#1F3522" stroke-width="8" stroke-linejoin="round"/>' +
+  '<path fill="#D2944A" d="M236 360l70-14 70 14 94 130q-164 46-328 0z"/>' +
+  '<path d="M236 361q70 38 140 0" fill="none" stroke="#B0732F" stroke-width="11" stroke-linecap="round"/>' +
+  '<circle cx="306" cy="440" r="66" fill="#FFD54A" stroke="#B07A10" stroke-width="10"/>' +
+  '<path d="M280 408l26 34 26-34M306 442v38M284 446h44M284 464h44" fill="none" stroke="#8A5D08" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<ellipse cx="238" cy="452" rx="23" ry="19" fill="#8CC48A"/><ellipse cx="374" cy="452" rx="23" ry="19" fill="#8CC48A"/>' +
+  '</svg>';
+
 /* ---------- 本への書き込み（必ずここを通す） ---------- */
 function updateBook(id, fn){
   const b = bookById(id);
@@ -848,7 +872,7 @@ function renderHome(){
     const time = (plusOf(b).sessions || []).reduce((s, x) => s + x.elapsed, 0);
     const days = b.startDate ? Math.max(1, Math.round((dateToTime(today) - dateToTime(b.startDate)) / 86400000) + 1) : 0;
     const mine = activeSession && activeSession.bookId === b.id;
-    return '<div class="v2-card"><div class="home-now">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="home-now-info">' +
+    return '<div class="v2-card home-now-card">' + frogPeekSVG() + '<div class="home-now">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="home-now-info">' +
       '<div class="home-now-title" data-open="' + esc(b.id) + '">' + esc(oneLine(b.title)) + '</div><div class="v2-sub">' + esc(b.author) + '</div>' +
       '<div class="v2-sub" style="margin-top:8px">' + [days ? days + '日目' : '', settings.showTime && time ? '合計 ' + durationText(time) : ''].filter(Boolean).join('・') + '</div>' + progressHTML(b) + '</div></div>' +
       '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-quote="' + esc(b.id) + '">＋ 引用・セリフ</button></div></div>';
@@ -857,14 +881,17 @@ function renderHome(){
     '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-quote="' + esc(b.id) + '">引用</button></div>';
   const week = totalsFor(periodRange('week', 0));
   const todayTime = allSessions().filter(s => s.date === today).reduce((a, s) => a + s.elapsed, 0);
-  const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  const month = totalsFor(periodRange('month', 0));
+  const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div></div>';
   el.innerHTML =
-    '<div class="v2-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '</span></div>' +
+    '<div class="v2-head home-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '</span></div>' +
     (reading.length ? nowCard(reading[0]) + (reading.length > 1 ? '<div class="v2-card home-also">' + reading.slice(1).map(alsoRow).join('') + '</div>' : '') : '<div class="v2-card v2-empty">読書中の本はありません。<br>右下の「＋」から本を追加するか、下の本を開いて始めましょう。</div>') +
-    '<div class="v2-card"><div class="stat-row">' +
-      (settings.showTime ? cell('今日', todayTime ? Math.round(todayTime / 60000) + '<small>分</small>' : '0<small>分</small>', 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
-      cell('今月の読了', totalsFor(periodRange('month', 0)).count + '<small>冊</small>', 'summary') +
-      cell('今月の読書資産', '<span style="font-size:18px">' + yen(totalsFor(periodRange('month', 0)).money) + '</span>', 'bank') + '</div></div>' +
+    '<div class="bank home-bank" data-color="' + esc(settings.bank) + '">' +
+      '<div class="home-bank-top tappable" data-goto="bank"><div class="k">今月の読書資産</div><div class="bal">' + num(month.money) + '<small>円</small></div>' +
+      '<div class="sub">これまで ' + yen(balanceNow()) + '　通帳 ›</div></div>' + frogCoinSVG() +
+      '<div class="home-bank-row">' +
+      (settings.showTime ? cell('今日', Math.round(todayTime / 60000) + '<small>分</small>', 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
+      cell('今月の読了', month.count + '<small>冊</small>', 'summary') + '</div></div>' +
     waitingImpressionHTML() + inboxHTML() +
     strip('ひと休み中', stays) + strip('最近読んだ本', recent) + strip('次に読みたい本', next);
 }
