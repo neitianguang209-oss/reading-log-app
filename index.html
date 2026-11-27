@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=5">
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=5">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5">
-<meta name="theme-color" content="#101211">
+<meta name="theme-color" content="#F2F2F0">
 <meta name="description" content="読んだ本と、そのとき感じたことを残しておく個人用の読書記録">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1460,13 +1460,13 @@
         <button type="button" class="search-clear" id="searchClearBtn" aria-label="検索をやめる">×</button>
       </div>
       <div class="shelf-tabs" id="shelfTabs"></div>
-      <div class="shelf-more" id="shelfMoreBox" hidden></div>
       <div class="filter-tabs" id="filterTabs">
         <div class="filter-chip" data-status="done">読了</div>
         <div class="filter-chip" data-status="reading">読書中</div>
         <div class="filter-chip" data-status="stay">ステイ</div>
         <div class="filter-chip" data-status="tsundoku">積読</div>
       </div>
+      <div class="shelf-more" id="shelfMoreBox" hidden></div>
     </div>
     <button class="shelf-meta" id="shelfMeta" type="button"></button>
     <div class="shelf-wrap" id="shelfWrap"></div>
@@ -2587,9 +2587,9 @@
   }
 
   // 表紙画像が無いときの無地の表紙。古い布張りの本のような、くすんだ色だけにする
-  const palette = ['#3F5F55','#8A5446','#4C5A66','#9C8350','#5E6448','#6E5A60'];
+  const palette = ['#E0603F','#2A78D6','#17936A','#D68800','#6C55D0','#CF527F'];
   const statusLabelMap = {reading:'読書中', done:'読了', stay:'ステイ', tsundoku:'積読'};
-  const statusColorMap = {reading:'#A8473A', done:'#2F5A4F', stay:'#C9A45B', tsundoku:'#B3A898'};
+  const statusColorMap = {reading:'#FF4950', done:'#00A046', stay:'#FFB300', tsundoku:'#9A968F'};
 
   /* ---------- 積読・ステイの保存形式 ----------
      画面の中では status:'tsundoku' / 'stay'（読み始めたが一時停止中）として
@@ -3287,7 +3287,7 @@
     return (typeof v2ShelfFilter !== 'function' || v2ShelfFilter(b)) &&
       (!statusFilter || b.status === statusFilter) &&
       (!majorFilter || b.majorCategory === majorFilter) &&
-      (!minorFilter || (b.minorCategories || []).includes(minorFilter)) &&
+      (!minorFilter || (minorFilter === NO_MINOR ? !(b.minorCategories || []).length : (b.minorCategories || []).includes(minorFilter))) &&
       (!formatFilter || b.format === formatFilter) &&
       (!styleFilter || b.style === styleFilter);
   }
@@ -6742,8 +6742,14 @@
     const tab = btn.dataset.tab;
     if(tab === 'Stats') openRecord();
     else if(tab === 'Settings') openDataMenu();
-    else if(tab === 'Home') goHome();
-    else goToList();
+    else if(tab === 'Home'){ resetShelfFilters(); goHome(); }
+    else {
+      // 本棚を見ているときにもう一度「本棚」を押すと、絞り込みを全部やめて上へ
+      const again = document.getElementById('screenList').classList.contains('active');
+      if(again) resetShelfFilters();
+      goToList();
+      if(again) document.getElementById('screenList').scrollTop = 0;
+    }
   });
   document.getElementById('fabAdd').addEventListener('click', openFormNew);
   document.getElementById('detailEditIconBtn').addEventListener('click', () => openFormEdit(books.find(x => x.id === currentDetailId)));

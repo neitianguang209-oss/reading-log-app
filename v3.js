@@ -276,7 +276,8 @@ function pageStepHTML(inputId){
 function bindPageStep(el){
   el.querySelectorAll('[data-step-for]').forEach(btn => btn.addEventListener('click', () => {
     const input = el.querySelector('#' + btn.dataset.stepFor);
-    input.value = (parseInt(input.value, 10) || 0) + Number(btn.dataset.by);
+    // 空の欄は、読み始めたページ(data-base)から数える
+    input.value = (parseInt(input.value, 10) || parseInt(input.dataset.base, 10) || 0) + Number(btn.dataset.by);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }));
 }

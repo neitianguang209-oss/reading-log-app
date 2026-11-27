@@ -6,7 +6,7 @@
   --serif:var(--sans);
   --latin:var(--sans);
   --num:var(--sans);
-  --e1:#6DBE8C; --e2:#C9A45B; --e3:#E59A8B; --e4:#7FA7D9; --e5:#B692D1; --e6:#9AA09A;
+  --e1:#00B547; --e2:#FF8700; --e3:#FF54A8; --e4:#1586CC; --e5:#7A6BE0; --e6:#8C8984;
 }
 body, button, input, textarea, select{ font-family:var(--sans); }
 .book-title, .detail-title, .home-now-title, .also-row .t b, .reading-overlay h2, .ledger .nm, .serif, #titleInput{ font-weight:700; letter-spacing:0; }
@@ -17,26 +17,42 @@ body, button, input, textarea, select{ font-family:var(--sans); }
 /* 2回続けてタップしても画面が拡大しないようにする（指2本の拡大はそのまま） */
 :where(*){ touch-action:manipulation; }
 
-/* ---------- テーマの色（設定で選ぶ。緑が最初の色） ---------- */
-:root[data-color="graphite"]{ --accent:#AEB8C2; --accent-deep:#D3DAE1; --accent-tint:rgba(174,184,194,.15); --accent-line:rgba(174,184,194,.40); --money:#AEB8C2; }
-:root[data-color="indigo"]{ --accent:#8FA6EA; --accent-deep:#BCCAF5; --accent-tint:rgba(143,166,234,.15); --accent-line:rgba(143,166,234,.42); --money:#8FA6EA; }
-:root[data-color="terra"]{ --accent:#E59380; --accent-deep:#F3BCAE; --accent-tint:rgba(229,147,128,.15); --accent-line:rgba(229,147,128,.42); --money:#E59380; }
-:root[data-color="ochre"]{ --accent:#D7B263; --accent-deep:#EBD39C; --accent-tint:rgba(215,178,99,.15); --accent-line:rgba(215,178,99,.42); --money:#D7B263; }
-:root[data-color="plum"]{ --accent:#C29AD0; --accent-deep:#DEC3E7; --accent-tint:rgba(194,154,208,.15); --accent-line:rgba(194,154,208,.42); --money:#C29AD0; }
-:root[data-theme="light"][data-color="graphite"]{ --accent:#47525C; --accent-deep:#2C343B; --accent-tint:rgba(71,82,92,.10); --accent-line:rgba(71,82,92,.35); --money:#47525C; }
-:root[data-theme="light"][data-color="indigo"]{ --accent:#3D54A0; --accent-deep:#2A3B76; --accent-tint:rgba(61,84,160,.10); --accent-line:rgba(61,84,160,.35); --money:#3D54A0; }
-:root[data-theme="light"][data-color="terra"]{ --accent:#A44A39; --accent-deep:#793427; --accent-tint:rgba(164,74,57,.10); --accent-line:rgba(164,74,57,.35); --money:#A44A39; }
-:root[data-theme="light"][data-color="ochre"]{ --accent:#80621C; --accent-deep:#5E4712; --accent-tint:rgba(128,98,28,.11); --accent-line:rgba(128,98,28,.35); --money:#80621C; }
-:root[data-theme="light"][data-color="plum"]{ --accent:#744386; --accent-deep:#542F62; --accent-tint:rgba(116,67,134,.10); --accent-line:rgba(116,67,134,.35); --money:#744386; }
+/* ---------- テーマの色（設定で選ぶ。家計簿アプリのような、はっきりした色） ---------- */
+:root[data-color]{ --accent-tint:color-mix(in srgb, var(--accent) 13%, transparent); --accent-line:color-mix(in srgb, var(--accent) 42%, transparent); }
+:root[data-color="orange"]{ --accent:#FF9A2E; --accent-deep:#FFC080; }
+:root[data-color="yellow"]{ --accent:#FFD500; --accent-deep:#FFE566; }
+:root[data-color="green"]{ --accent:#2FD075; --accent-deep:#8AEAB3; }
+:root[data-color="teal"]{ --accent:#2CC3CC; --accent-deep:#8FE2E7; }
+:root[data-color="sky"]{ --accent:#3FD0FF; --accent-deep:#9BE6FF; }
+:root[data-color="blue"]{ --accent:#6F8EF0; --accent-deep:#B0C1F8; }
+:root[data-color="purple"]{ --accent:#A595FF; --accent-deep:#CCC2FF; }
+:root[data-color="pink"]{ --accent:#FF6FB0; --accent-deep:#FFADD2; }
+:root[data-color="red"]{ --accent:#FF6A6E; --accent-deep:#FFADAF; }
+:root[data-color="mono"]{ --accent:#D9D9DE; --accent-deep:#FFFFFF; }
+:root[data-theme="light"][data-color="orange"]{ --accent:#E87400; --accent-deep:#B85B00; }
+:root[data-theme="light"][data-color="yellow"]{ --accent:#D99400; --accent-deep:#9A6A00; }
+:root[data-theme="light"][data-color="green"]{ --accent:#00A046; --accent-deep:#007A36; }
+:root[data-theme="light"][data-color="teal"]{ --accent:#007F86; --accent-deep:#005F65; }
+:root[data-theme="light"][data-color="sky"]{ --accent:#0D96CC; --accent-deep:#0A709A; }
+:root[data-theme="light"][data-color="blue"]{ --accent:#2A62D9; --accent-deep:#1638A7; }
+:root[data-theme="light"][data-color="purple"]{ --accent:#6C55E0; --accent-deep:#4D39B5; }
+:root[data-theme="light"][data-color="pink"]{ --accent:#E8458F; --accent-deep:#B82B6C; }
+:root[data-theme="light"][data-color="red"]{ --accent:#E5383F; --accent-deep:#B3232A; }
+:root[data-theme="light"][data-color="mono"]{ --accent:#2B2B2B; --accent-deep:#000000; }
 .shelf-progress i{ background:var(--accent); }
 
 /* ---------- 通帳：細い罫線と点線の切り取り線 ---------- */
-.bank{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#1F4D37,#4E9A73); }
-.bank[data-color="graphite"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#16181A,#4A525C); }
-.bank[data-color="indigo"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#1F2A55,#4C63A6); }
-.bank[data-color="terra"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#6E2F24,#B8604C); }
-.bank[data-color="ochre"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#6B4E17,#B48A38); }
-.bank[data-color="plum"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#442650,#8B5A99); }
+.bank{ --b1:#00924A; --b2:#2CC56F; background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.09) 17px 18px),linear-gradient(135deg,var(--b1),var(--b2)); }
+.bank[data-color="orange"]{ --b1:#E87400; --b2:#FFA838; }
+.bank[data-color="yellow"]{ --b1:#E89B00; --b2:#FFC61F; }
+.bank[data-color="green"]{ --b1:#00924A; --b2:#2CC56F; }
+.bank[data-color="teal"]{ --b1:#007F86; --b2:#16B0B6; }
+.bank[data-color="sky"]{ --b1:#0A8CC4; --b2:#2BC6F2; }
+.bank[data-color="blue"]{ --b1:#1638A7; --b2:#4A7AEC; }
+.bank[data-color="purple"]{ --b1:#5B43C9; --b2:#9A82F5; }
+.bank[data-color="pink"]{ --b1:#DC3C85; --b2:#FF7AB5; }
+.bank[data-color="red"]{ --b1:#D92F37; --b2:#FF6B5E; }
+.bank[data-color="mono"]{ --b1:#1F1F1F; --b2:#5C5A56; }
 .bank .frog{ width:84px; right:8px; bottom:-8px; }
 .passbook{ border-top:4px solid var(--accent); }
 .ledger td{ border-top:1px dashed var(--accent-line); }
