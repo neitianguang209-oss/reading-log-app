@@ -5,6 +5,7 @@
    データの決まり
    ・これまでの項目は一切変えない。新しく足すものは本ごとの book.plus にまとめる。
        plus = { price, priceBase, priceSource, priceChecked, totalPages, currentPage,
+                paid(購入金額), sold{ price(販売価格), fee(販売手数料), ship(送料) },
                 tags[], folders[], favorite, sessions[], notes[] }
    ・読書資産（通帳）は保存しない。「読了の本の読了日と定価」から毎回計算するので、
      二重に加算されることも、カレンダー・統計とずれることも無い。
@@ -843,6 +844,77 @@ function openPriceSheet(bookId){
   });
 }
 
+/* ---------- お金の記録：購入金額と、売ったときの内訳 ----------
+   定価(price)は読書資産のもと。購入金額と売却は本人の記録用で、読書資産には入れない。
+   手取りは保存せず「販売価格 − 手数料 − 送料」で毎回出す。 */
+const SELL_FEE_RATE = 10;   // メルカリの販売手数料（％）。小数は切り捨て
+const sellFee = price => Math.floor(price * SELL_FEE_RATE / 100);
+const hasPaid = b => typeof plusOf(b).paid === 'number';
+const soldOf = b => { const s = plusOf(b).sold; return s && s.price > 0 ? { price: s.price, fee: s.fee || 0, ship: s.ship || 0, net: s.price - (s.fee || 0) - (s.ship || 0) } : null; };
+const signedYen = n => (n < 0 ? '−' : '') + num(Math.abs(n)) + '円';
+function moneyTotals(list){
+  const paid = list.filter(hasPaid), sold = list.map(soldOf).filter(Boolean);
+  const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  return { paidCount: paid.length, paid: sum(paid, b => plusOf(b).paid), soldCount: sold.length,
+    net: sum(sold, s => s.net), gross: sum(sold, s => s.price), cut: sum(sold, s => s.fee + s.ship) };
+}
+function openPaidSheet(bookId){
+  const b = bookById(bookId);
+  if(!b) return;
+  const el = openSheet('購入金額',
+    '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' +
+    '<label class="v2-label">実際に払った金額（円）</label><input class="v2-input" id="paidInput" type="number" inputmode="numeric" min="0" value="' + esc(hasPaid(b) ? plusOf(b).paid : '') + '" placeholder="分からなければ空欄">' +
+    '<div class="v2-sub" style="margin-top:8px">もらった本は 0。空欄で保存すると「不明」に戻ります。</div>' +
+    '<button type="button" class="v2-btn fill" id="paidSave" style="width:100%;margin-top:12px;padding:13px">保存</button>');
+  el.querySelector('#paidSave').addEventListener('click', () => {
+    const v = parseInt(el.querySelector('#paidInput').value, 10);
+    updateBook(bookId, p => { if(v >= 0) p.paid = v; else delete p.paid; });
+    closeSheet(); refreshActive();
+  });
+}
+function openSoldSheet(bookId){
+  const b = bookById(bookId);
+  if(!b) return;
+  const s = soldOf(b);
+  const field = (id, label, value, hint) => '<label class="v2-label">' + label + '</label><input class="v2-input" id="' + id + '" type="number" inputmode="numeric" min="0" value="' + esc(value) + '" placeholder="' + hint + '">';
+  // 送料0円も「0」と見えるようにする（esc は 0 をそのまま出す）
+  const el = openSheet('売却の記録',
+    '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' +
+    field('soldPrice', '販売価格（円）', s ? s.price : '', '売れた金額') +
+    field('soldFee', '販売手数料（円）', s ? s.fee : '', 'メルカリの' + SELL_FEE_RATE + '％が自動で入ります') +
+    '<button type="button" class="v2-link" id="soldFeeAuto">手数料を' + SELL_FEE_RATE + '％で計算し直す</button>' +
+    field('soldShip', '送料（円）', s ? s.ship : '', '自分が払った送料') +
+    '<div class="sold-calc" id="soldCalc" aria-live="polite"></div>' +
+    '<button type="button" class="v2-btn fill" id="soldSave" style="width:100%;margin-top:12px;padding:13px">保存</button>' +
+    (s ? '<button type="button" class="v2-btn quiet" id="soldDelete" style="width:100%;margin-top:10px">売却の記録を消す</button>' : ''));
+  const q = id => el.querySelector('#' + id);
+  const val = id => Math.max(0, parseInt(q(id).value, 10) || 0);
+  let autoFee = !s || s.fee === sellFee(s.price);   // 手数料を自分で直したら、自動で上書きしない
+  const draw = () => {
+    const price = val('soldPrice');
+    q('soldCalc').innerHTML = price ? '<div class="v2-sub">販売' + num(price) + '円 − 手数料' + num(val('soldFee')) + '円 − 送料' + num(val('soldShip')) + '円</div><div>手取り <b class="num">' + signedYen(price - val('soldFee') - val('soldShip')) + '</b></div>'
+      : '<div class="v2-sub">販売価格を入れると、手取りが出ます。</div>';
+  };
+  const calcFee = () => { q('soldFee').value = val('soldPrice') ? sellFee(val('soldPrice')) : ''; };
+  q('soldPrice').addEventListener('input', () => { if(autoFee) calcFee(); draw(); });
+  q('soldFee').addEventListener('input', () => { autoFee = false; draw(); });
+  q('soldShip').addEventListener('input', draw);
+  q('soldFeeAuto').addEventListener('click', () => { autoFee = true; calcFee(); draw(); });
+  q('soldSave').addEventListener('click', () => {
+    const price = val('soldPrice'), fee = val('soldFee'), ship = val('soldShip');
+    if(!price){ showToast('販売価格を入れてください'); q('soldPrice').focus(); return; }
+    updateBook(bookId, p => { p.sold = { price: price, fee: fee, ship: ship }; });
+    closeSheet(); refreshActive();
+    showToast('売却を記録しました。手取り ' + signedYen(price - fee - ship));
+  });
+  if(s) q('soldDelete').addEventListener('click', () => {
+    if(!confirm('この本の売却の記録を消しますか？')) return;
+    updateBook(bookId, p => { delete p.sold; });
+    closeSheet(); refreshActive();
+  });
+  draw();
+}
+
 /* ---------- ホーム ---------- */
 function renderHome(){
   const el = $('homeBody');
@@ -1008,28 +1080,51 @@ function speedHTML(range){
     '<div class="v2-sub" style="margin:8px 0 4px">※タイマーで測ってページを入れた' + total.counted + '回だけの数字です（測っていない読書は入りません）。1冊は「1ページの速さ×全ページ」の目安です。</div>' +
     rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? '<details><summary class="v2-link">ほかの本（' + (rows.length - 5) + '冊）</summary>' + rows.slice(5).map(row).join('') + '</details>' : '') + '</div>';
 }
+// 通帳の札の下：使ったお金と戻ってきたお金（読了した本の記録だけ）
+function moneySummaryHTML(t){
+  const row = (label, note, value, cls) => '<div class="' + cls + '"><span>' + label + (note ? '<small>' + note + '</small>' : '') + '</span><b class="num">' + value + '</b></div>';
+  return '<div class="bank-money">' +
+    row('購入額の合計', '分かる本のみ・' + t.paidCount + '冊', t.paidCount ? num(t.paid) + '円' : '—', 'main') +
+    row('手取りの合計', '', t.soldCount ? signedYen(t.net) : '—', 'main') +
+    row('売却額の合計', '販売価格・' + t.soldCount + '冊', t.soldCount ? num(t.gross) + '円' : '—', 'part') +
+    row('引かれた合計', '手数料＋送料', t.soldCount ? num(t.cut) + '円' : '—', 'part') + '</div>';
+}
+function ledgerMoneyHTML(b){
+  const lines = [], s = soldOf(b);
+  if(hasPaid(b)) lines.push('<div>購入 ' + num(plusOf(b).paid) + '円</div>');
+  if(s) lines.push('<div class="sold"><span>売却済み 手取り' + signedYen(s.net) + '</span><span>（販売' + num(s.price) + '円</span><span>−手数料' + num(s.fee) + '円</span><span>−送料' + num(s.ship) + '円）</span></div>');
+  return lines.join('');
+}
 function bankHTML(){
   const rows = ledger();
   const missing = doneList().filter(b => !plusOf(b).price).sort((a, b) => sortTimeOf(b) - sortTimeOf(a));
   const total = balanceNow();
   const month = totalsFor(periodRange('month', 0)).money, year = totalsFor(periodRange('year', 0)).money;
-  const shown = rows.slice().reverse().slice(0, ui.bankShow);
+  // 明細は、定価のある本に加えて、定価が無くても購入・売却を書いた本も出す（残高は増えない）
+  let running = 0;
+  const lines = doneList().filter(b => plusOf(b).price > 0 || hasPaid(b) || soldOf(b))
+    .sort((a, b) => (a.endDate || '').localeCompare(b.endDate || '') || (a.createdAt || 0) - (b.createdAt || 0))
+    .map(b => { const amount = plusOf(b).price || 0; running += amount; return { book: b, date: b.endDate || '', amount, balance: running }; });
+  const shown = lines.slice().reverse().slice(0, ui.bankShow);
+  const notDone = books.filter(b => b.status !== 'done' && (hasPaid(b) || soldOf(b))).length;
   let lastYear = '';
   const trs = shown.map(r => {
     const y = r.date.slice(0, 4);
     const head = y !== lastYear ? '<tr><td colspan="4" class="v2-sub" style="padding:10px 0 2px">' + (y ? y + '年' : '読了日なし') + '</td></tr>' : '';
     lastYear = y;
-    return head + '<tr><td class="dt num">' + mdText(r.date) + '</td><td class="nm" data-open="' + esc(r.book.id) + '">' + esc(oneLine(r.book.title)) + '</td><td class="amt num">+' + num(r.amount) + '</td><td class="bl num">' + num(r.balance) + '</td></tr>';
+    const money = ledgerMoneyHTML(r.book);
+    return head + '<tr' + (money ? ' class="has-money"' : '') + '><td class="dt num">' + mdText(r.date) + '</td><td class="nm" data-open="' + esc(r.book.id) + '">' + esc(oneLine(r.book.title)) + '</td><td class="amt num">' + (r.amount ? '+' + num(r.amount) : '—') + '</td><td class="bl num">' + num(r.balance) + '</td></tr>' +
+      (money ? '<tr class="led-money"><td></td><td colspan="3" data-open="' + esc(r.book.id) + '">' + money + '</td></tr>' : '');
   }).join('');
   const genres = genreRows(rows.map(r => r.book), b => plusOf(b).price, yen);
   return '<div class="bank" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書資産</span><span>' + rows.length + '冊</span></div><div class="bal">' + num(total) + '<small>円</small></div>' +
-    '<div class="k" style="justify-content:flex-start;gap:16px;margin-top:6px"><span>今月 +' + num(month) + '</span><span>今年 +' + num(year) + '</span></div>' + frogSVG() + '</div>' +
+    '<div class="k" style="justify-content:flex-start;gap:16px;margin-top:6px"><span>今月 +' + num(month) + '</span><span>今年 +' + num(year) + '</span></div>' + frogSVG() + moneySummaryHTML(moneyTotals(doneList())) + '</div>' +
     (missing.length ? '<details class="v2-card"' + (rows.length ? '' : ' open') + '><summary style="cursor:pointer;font-size:13.5px;font-weight:700">定価が未登録の本　' + missing.length + '冊</summary><div class="v2-sub" style="margin:8px 0">金額が分からない本は合計に入りません（推測はしません）。</div>' +
       missing.map(b => '<div class="price-row"><span class="t">' + esc(oneLine(b.title)) + '</span><button type="button" class="v2-btn small" data-price="' + esc(b.id) + '">定価を入れる</button></div>').join('') + '</details>' : '') +
-    (rows.length ? '<div class="v2-card passbook"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">定価</th><th class="bl">合計</th></tr>' + trs + '</table>' +
-      (rows.length > shown.length ? '<button type="button" class="v2-link" data-bank-more style="width:100%">もっと見る</button>' : '') + '</div>' : '<div class="v2-empty">読了した本に定価が入ると、ここに1行ずつ増えていきます。</div>') +
+    (lines.length ? '<div class="v2-card passbook"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">定価</th><th class="bl">合計</th></tr>' + trs + '</table>' +
+      (lines.length > shown.length ? '<button type="button" class="v2-link" data-bank-more style="width:100%">もっと見る</button>' : '') + '</div>' : '<div class="v2-empty">読了した本に定価が入ると、ここに1行ずつ増えていきます。</div>') +
     (genres ? '<div class="v2-sec"><h2>ジャンル別の読書資産</h2></div><div class="v2-card">' + genres + '</div>' : '') +
-    '<div class="v2-sub" style="text-align:center;margin-top:12px">読み終わった本の定価だけを合計しています。</div>';
+    '<div class="v2-sub" style="text-align:center;margin-top:12px">読書資産は、読み終わった本の定価だけの合計です。<br>購入額と売却も、読み終わった本の分を合計しています。' + (notDone ? '<br>まだ読了していない' + notDone + '冊の記録は、読了にすると入ります。' : '') + '</div>';
 }
 $('recTabs').addEventListener('click', e => {
   const t = e.target.closest('[data-rec]');
@@ -1076,6 +1171,9 @@ function v2DetailTop(b){
     '<div class="d-line"><span>1ページあたり</span><b>' + perPageText(speed.perPage) + '</b></div>' +
     '<div class="d-line"><span>1冊あたり</span><b>' + (p.totalPages ? '約' + durationText(speed.perPage * p.totalPages) + '<span class="v2-sub">　全' + p.totalPages + 'ページ分</span>' : '<span class="v2-sub">全ページ数を入れると出ます</span>') + '</b></div>';
   html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する');
+  html += line('購入金額', 'paid', hasPaid(b) ? '<span class="num">' + yen(p.paid) + '</span>' : '', '分かれば入れる');
+  const sold = soldOf(b);
+  html += line('売却', 'sold', sold ? '手取り <span class="num">' + signedYen(sold.net) + '</span><span class="v2-sub sold-detail">販売' + num(sold.price) + '円−手数料' + num(sold.fee) + '円−送料' + num(sold.ship) + '円</span>' : '', '売れたら記録する');
   if(settings.showTime){
     if(sessions.length) html += '<details class="sessions"><summary>読書の履歴（' + sessions.length + '回）</summary>' + sessions.map(s => {
       const n = sessionPages(s);
@@ -1119,6 +1217,8 @@ $('detailBody').addEventListener('click', e => {
   else if(act === 'impress') openDoneSheet(b.id);
   else if(act === 'done'){ markDone(b.id); refreshActive(); }
   else if(act === 'price') openPriceSheet(b.id);
+  else if(act === 'paid') openPaidSheet(b.id);
+  else if(act === 'sold') openSoldSheet(b.id);
   else if(act === 'pages') openTextSheet('ページ', [['今のページ', plusOf(b).currentPage || '', 'number'], ['全部で何ページ', plusOf(b).totalPages || '', 'number']], v => updateBook(b.id, p => {
     p.currentPage = parseInt(v[0], 10) || null; p.totalPages = parseInt(v[1], 10) || null;
   }));

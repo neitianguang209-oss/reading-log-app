@@ -80,6 +80,23 @@ body, button, input, textarea, select{ font-family:var(--sans); }
 }
 .rec-tabs button, .shelf-tabs button{ color:var(--ink-soft); font-weight:600; }
 .rec-tabs button.on, .shelf-tabs button.on{ color:var(--ink); font-weight:800; }
+/* 通帳の札の下：購入額と手取りは並べて、売却額と引かれた合計は内訳として小さく */
+.bank:has(.bank-money) .frog{ top:14px; bottom:auto; width:62px; right:14px; }
+.bank:has(.bank-money) > .k:first-child{ padding-right:70px; }
+.bank-money{ margin-top:14px; border-top:1px dashed rgba(255,255,255,.55); padding-top:6px; }
+.bank-money > div{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:4px 0; font-size:12.5px; }
+.bank-money small{ font-size:10px; opacity:.85; margin-left:6px; }
+.bank-money b{ white-space:nowrap; font-size:15px; }
+.bank-money > .part{ font-size:11px; opacity:.88; padding:2px 0 2px 12px; }
+.bank-money > .part b{ font-size:12px; font-weight:600; }
+.ledger tr.has-money td{ padding-bottom:3px; }
+.ledger tr.led-money td{ border-top:none; padding:0 0 10px; font-size:11px; line-height:1.6; color:var(--ink-faint); cursor:pointer; }
+.led-money .sold{ color:var(--ink-soft); }
+.led-money .sold span{ display:inline-block; }
+.sold-detail{ display:block; font-weight:400; }
+.sold-calc{ margin-top:14px; padding:12px; border-radius:var(--radius-sm); background:var(--accent-tint); text-align:center; font-size:14px; font-weight:700; }
+.sold-calc .v2-sub{ font-weight:400; }
+.sold-calc b{ font-size:24px; }
 .passbook{ border-top:4px solid var(--accent); }
 .ledger td{ border-top:1px dashed var(--accent-line); }
 .ledger .amt{ width:74px; } .ledger .bl{ width:72px; }

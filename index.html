@@ -1699,6 +1699,10 @@
         </div>
         <p class="field-note" id="priceFormNote">バーコードか検索で本を選ぶと、出版社の今の定価とページ数が入ります。</p>
 
+        <label class="field-label">購入金額<span class="opt">分かれば</span></label>
+        <input type="number" id="paidFormInput" inputmode="numeric" min="0" placeholder="実際に払った金額（不明なら空欄）">
+        <p class="field-note">売ったときの記録は、本の詳細画面の「売却」から入れます。</p>
+
         <label class="field-label">大分類<span class="opt">任意</span></label>
         <div class="chip-row" id="majorChipRow"></div>
         <div class="tag-input-wrap" style="gap:8px;">
@@ -2126,7 +2130,7 @@
   const SYNC_DELETED_KEY = 'reading-log-deleted';    // この端末で消した本（クラウドから復活させない）
   const SYNC_FIELDS = ['title', 'author', 'publisher', 'isbn', 'status', 'startDate', 'endDate', 'rating', 'synopsis', 'synopsisSource',
     'format', 'style', 'majorCategory', 'minorCategories', 'kikkake', 'nextAction', 'recommend'];
-  const SYNC_PLUS_FIELDS = ['totalPages', 'currentPage', 'series'];
+  const SYNC_PLUS_FIELDS = ['totalPages', 'currentPage', 'series', 'paid', 'sold'];
   const syncEmpty = v => v === undefined || v === null || v === '' || v === 0 || (Array.isArray(v) && !v.length);
   const syncSame = (a, b) => (syncEmpty(a) && syncEmpty(b)) || JSON.stringify(a) === JSON.stringify(b);
   const syncValue = (stored, f) => f === 'status' ? readStoredStatus(stored) : stored[f];

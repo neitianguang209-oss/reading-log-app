@@ -410,11 +410,12 @@ async function fillSynopses(){
 }
 
 /* ---------- 登録画面：定価・ページ・シリーズと、タップで選ぶ候補 ---------- */
-let formLoadedExtra = { price: '', pages: '', seriesName: '', seriesVol: '' };
+let formLoadedExtra = { price: '', paid: '', pages: '', seriesName: '', seriesVol: '' };
 let formPriceMeta = null;     // 自動で入れた定価の出どころ
 let formSeriesVol = '';
 function v3SetExtra(x){
   $('priceFormInput').value = x.price;
+  $('paidFormInput').value = x.paid;
   $('pagesFormInput').value = x.pages;
   $('seriesNameInput').value = x.seriesName;
   formSeriesVol = x.seriesVol;
@@ -423,7 +424,7 @@ function v3SetExtra(x){
   renderSeriesRows();
 }
 function v3ResetForm(){
-  v3SetExtra({ price: '', pages: '', seriesName: '', seriesVol: '' });
+  v3SetExtra({ price: '', paid: '', pages: '', seriesName: '', seriesVol: '' });
   ['seriesFold', 'kikkakeFold', 'connFold', 'characterFold', 'recommendFold', 'nextFold'].forEach(id => { $(id).open = false; });
   $('priceFormNote').textContent = 'バーコードか検索で本を選ぶと、出版社の今の定価とページ数が入ります。';
   renderFormPicks();
@@ -431,7 +432,7 @@ function v3ResetForm(){
 function v3LoadForm(b){
   v3ResetForm();
   const p = plusOf(b), s = seriesOf(b);
-  v3SetExtra({ price: String(p.price || ''), pages: String(p.totalPages || ''), seriesName: s ? s.name : '', seriesVol: s ? s.vol : '' });
+  v3SetExtra({ price: String(p.price || ''), paid: typeof p.paid === 'number' ? String(p.paid) : '', pages: String(p.totalPages || ''), seriesName: s ? s.name : '', seriesVol: s ? s.vol : '' });
   if(p.price) $('priceFormNote').textContent = '定価の出どころ：' + (PRICE_SOURCE_LABEL[p.priceSource] || '記録済み');
   $('seriesFold').open = !!s;
   $('kikkakeFold').open = !!b.kikkake;
@@ -441,7 +442,7 @@ function v3LoadForm(b){
   $('nextFold').open = !!b.nextAction;
 }
 function v3CollectExtra(){
-  return { price: $('priceFormInput').value.trim(), pages: $('pagesFormInput').value.trim(), seriesName: $('seriesNameInput').value.trim(), seriesVol: formSeriesVol };
+  return { price: $('priceFormInput').value.trim(), paid: $('paidFormInput').value.trim(), pages: $('pagesFormInput').value.trim(), seriesName: $('seriesNameInput').value.trim(), seriesVol: formSeriesVol };
 }
 // この画面で変えた項目だけを書く（開いている間に自動で入った定価を、空の欄で消さない）
 function v3ApplyExtra(b, x){
@@ -457,12 +458,16 @@ function v3ApplyExtra(b, x){
       delete p.price; delete p.priceBase; delete p.priceSource; p.priceAt = Date.now(); p.priceChecked = true; p.priceVer = 2;
     }
   }
+  if(x.paid !== was.paid){
+    const paid = parseInt(x.paid, 10);
+    if(paid >= 0) p.paid = paid; else delete p.paid;
+  }
   if(x.pages !== was.pages && (parseInt(x.pages, 10) || was.pages)) p.totalPages = parseInt(x.pages, 10) || null;
   if(x.seriesName !== was.seriesName || x.seriesVol !== was.seriesVol){
     if(x.seriesName) p.series = { name: x.seriesName, vol: x.seriesVol };
     else if(was.seriesName) p.series = { none: true };
   }
-  if(Object.keys(p).length) b.plus = p;
+  if(Object.keys(p).length || b.plus) b.plus = p;
   formLoadedExtra = Object.assign({}, x);
 }
 async function v3FillFormPrice(isbn, token){
@@ -582,4 +587,4 @@ document.querySelector('#screenForm .form').addEventListener('click', e => {
   scheduleAutosave();
 });
 ['authorInput', 'publisherInput'].forEach(id => $(id).addEventListener('input', renderFormPicks));
-['priceFormInput', 'pagesFormInput', 'seriesNameInput'].forEach(id => $(id).addEventListener('input', scheduleAutosave));
+['priceFormInput', 'paidFormInput', 'pagesFormInput', 'seriesNameInput'].forEach(id => $(id).addEventListener('input', scheduleAutosave));
