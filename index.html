@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>読書記録</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=4">
-<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=4">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=5">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=5">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5">
 <meta name="theme-color" content="#101211">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&display=swap">
 <meta name="description" content="読んだ本と、そのとき感じたことを残しておく個人用の読書記録">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -172,7 +173,7 @@
 
   /* ---------- 検索欄・フィルターチップ（2-2） ---------- */
   .list-header{
-    position:sticky; top:0; z-index:8;
+    position:relative; z-index:8;
     background:var(--bg);
   }
   .search-wrap{
@@ -1382,6 +1383,7 @@
   .ocr-status:empty{ display:none; }
 </style>
 <link rel="stylesheet" href="v2.css">
+<link rel="stylesheet" href="v3.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -1444,8 +1446,8 @@
   ===================================================== -->
   <div class="app-screen" id="screenList">
     <div class="toolbar">
-      <button class="icon-action" id="menuBtn" title="設定" type="button" style="visibility:hidden">
-        <svg viewBox="0 0 24 24"><path d="M3.5 6.5h17"/><path d="M3.5 12h17"/><path d="M3.5 17.5h17"/></svg>
+      <button class="icon-action" id="menuBtn" title="設定" type="button">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
       </button>
       <div class="toolbar-spacer"></div>
       <div class="toolbar-brand" aria-hidden="true"><span class="brand-en">Bookshelf</span><span class="brand-ja">本棚</span></div>
@@ -1454,6 +1456,7 @@
       </button>
     </div>
     <div class="sync-banner" id="syncBanner"><span id="syncBannerText"></span></div>
+    <div id="shelfBank"></div>
     <!-- スクロールしても絞り込みに手が届くよう上部に固定する。
          下にスクロールしている間は検索窓と見出しを畳んで、
          場所を取りすぎないようにする（listHeader.compact） -->
@@ -1499,6 +1502,7 @@
       <div class="select-bar-buttons">
         <button class="save-btn secondary" id="selectCancelBtn" type="button">キャンセル</button>
         <button class="save-btn secondary" id="selectFolderBtn" type="button">フォルダ</button>
+        <button class="save-btn secondary" id="selectSeriesBtn" type="button">束ねる</button>
         <button class="save-btn danger-fill" id="selectDeleteBtn" type="button">削除</button>
       </div>
     </div>
@@ -1523,8 +1527,6 @@
       <button type="button" data-rec="calendar">カレンダー</button>
       <button type="button" data-rec="summary">まとめ</button>
       <button type="button" data-rec="bank">通帳</button>
-      <button type="button" data-rec="memos">メモ</button>
-      <button type="button" data-rec="analysis">分析</button>
     </div>
     <div class="v2-page" id="recBody" style="padding-top:14px"></div>
     <div class="stats-body" id="recAnalysis" hidden>
@@ -1545,7 +1547,7 @@
   <!-- 画面：設定 -->
   <div class="app-screen" id="screenSettings">
     <div class="v2-page">
-      <div class="v2-head"><h1>設定</h1></div>
+      <div class="v2-head"><button type="button" class="v2-back" id="settingsBackBtn" aria-label="戻る">‹</button><h1>設定</h1><span></span></div>
       <div id="settingsV2"></div>
       <div class="v2-sec"><h2>分類・読み取り</h2></div>
         <button class="menu-action-btn" id="editCategoriesBtn" type="button">大分類・小分類を編集する</button>
@@ -1574,9 +1576,6 @@
     <button class="tab-bar-btn" data-tab="Stats" type="button" title="記録">
       <svg viewBox="0 0 24 24" class="filled"><rect x="3.2" y="10" width="4" height="10" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16.8" y="13" width="4" height="7" rx="1"/></svg><span>記録</span>
     </button>
-    <button class="tab-bar-btn" data-tab="Settings" type="button" title="設定">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.47.97Z"/></svg><span>設定</span>
-    </button>
   </div>
   <button class="fab v2-fab" id="v2Fab" type="button" aria-label="追加・記録する">＋</button>
   <div class="mini-reading" id="miniReading"></div>
@@ -1600,7 +1599,6 @@
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="toolbar-title" id="detailToolbarTitle"></div>
-      <button class="icon-action d-fav" id="detailFavBtn" title="お気に入り" type="button">☆</button>
       <button class="icon-action" id="detailEditIconBtn" title="編集" type="button">
         <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       </button>
@@ -1711,8 +1709,17 @@
         <label class="field-label">著者</label>
         <input type="text" id="authorInput" placeholder="例：ヴィクトール・フランクル">
 
+        <div class="pick-row" id="authorPicks"></div>
+
         <label class="field-label">出版社</label>
         <input type="text" id="publisherInput" placeholder="例：みすず書房">
+        <div class="pick-row" id="publisherPicks"></div>
+
+        <div class="two-col">
+          <div><label class="field-label">定価（税込）</label><input type="number" id="priceFormInput" inputmode="numeric" min="0" placeholder="自動"></div>
+          <div><label class="field-label">総ページ数</label><input type="number" id="pagesFormInput" inputmode="numeric" min="0" placeholder="自動"></div>
+        </div>
+        <p class="field-note" id="priceFormNote">バーコードか検索で本を選ぶと、出版社の今の定価とページ数が入ります。</p>
 
         <label class="field-label">大分類<span class="opt">任意</span></label>
         <div class="chip-row" id="majorChipRow"></div>
@@ -1742,6 +1749,7 @@
         <div class="status-row" id="styleChipRow"></div>
         <p class="field-note">判型は本の形、書き方は中身の組み立てです。小説は長編・短編・短編集・連作短編集（話どうしがつながっている短編集）、それ以外の本は「一冊一テーマ」（一冊通して一つの話）・「単元ごと」（数ページで一つの項目）・「エッセイ」から選べます。短編集・連作短編集を選ぶと、感想の下に各話のメモ欄が出ます。</p>
 
+        <div hidden>
         <div class="field-label-row">
           <label class="field-label">あらすじ<span class="opt">任意・人に見せるとき用</span></label>
           <button class="auto-pick-btn" id="synopsisFindBtn" type="button">
@@ -1751,6 +1759,17 @@
         </div>
         <textarea id="synopsisInput" placeholder="どんな話か（バーコード・題名検索で登録すると自動で入ります）"></textarea>
         <p class="field-note" id="synopsisNote"></p>
+        </div>
+
+        <details class="fold" id="seriesFold">
+          <summary>上下巻・続巻（まとめて束ねる）</summary>
+          <label class="field-label first">シリーズ名</label>
+          <input type="text" id="seriesNameInput" placeholder="例：白鳥とコウモリ">
+          <label class="field-label">この本は</label>
+          <div class="pick-row" id="seriesVolRow"></div>
+          <p class="field-note">巻ごとに別々の本として記録し、本棚では1つに束ねて表示します。</p>
+          <div class="pick-row" id="seriesSetRow"></div>
+        </details>
       </div>
 
       <hr class="divider">
@@ -1775,12 +1794,14 @@
 
         <label class="field-label first">読み始めた日<span class="opt">任意</span></label>
         <input type="date" id="startDateInput">
+        <div class="pick-row" data-date-picks="startDateInput"></div>
         <div class="field-msg error" id="startDateError">
           <span>⚠</span><span></span>
         </div>
 
         <label class="field-label" id="endDateLabel">読み終わった日<span class="opt">任意</span></label>
         <input type="date" id="endDateInput">
+        <div class="pick-row" data-date-picks="endDateInput"></div>
         <div class="field-msg error" id="endDateError">
           <span>⚠</span><span></span>
         </div>
@@ -1793,15 +1814,16 @@
 
       <!-- ①きっかけ -->
       <div class="section">
-        <div class="section-label"><span class="num">①</span><span class="txt">きっかけ・期待</span></div>
+        <details class="fold" id="kikkakeFold"><summary>きっかけ・期待</summary>
         <textarea id="kikkakeInput" placeholder="なぜこの本を選んだか、何を得たいと思って読み始めたか"></textarea>
+        </details>
       </div>
 
       <hr class="divider">
 
       <!-- 本のつながり -->
       <div class="section">
-        <div class="section-label"><span class="txt">本のつながり</span></div>
+        <details class="fold" id="connFold"><summary>本のつながり</summary>
         <div class="conn-buttons" id="connButtons">
           <div class="conn-btn" onclick="openConnPicker()">一覧から選ぶ</div>
           <div class="conn-btn" onclick="openConnPicker()">検索する</div>
@@ -1814,6 +1836,7 @@
           </div>
           <button onclick="removeConn()" type="button">×</button>
         </div>
+        </details>
       </div>
 
       <hr class="divider">
@@ -1830,10 +1853,10 @@
 
       <!-- 付箋メモ -->
       <div class="section conditional" id="sec-memo">
-        <div class="section-label"><span class="num">②</span><span class="txt">付箋メモ</span><span class="sub">ページ順</span></div>
+        <div class="section-label"><span class="num">②</span><span class="txt">引用・セリフ</span><span class="sub">読みながらの付箋</span></div>
         <div class="memo-list" id="memoList"></div>
         <div class="add-memo-row">
-          <button class="add-memo-btn" onclick="addMemo()" type="button">＋ 付箋を追加</button>
+          <button class="add-memo-btn" onclick="addMemo()" type="button">＋ 引用・セリフを追加</button>
           <button class="add-memo-btn" id="addMemoFromPhotoBtn" type="button">
             <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
             写真から付箋を作る
@@ -1843,6 +1866,16 @@
 
       <hr class="divider" id="div-memo">
 
+      <!-- 共感できた人物（どのステータスでも、登録のときから足せる） -->
+      <div class="section" id="characterField">
+        <details class="fold" id="characterFold"><summary>共感できた人物</summary>
+          <div class="memo-list" id="characterList"></div>
+          <button class="add-memo-btn" onclick="addCharacter()" type="button">＋ 人物を追加</button>
+        </details>
+      </div>
+
+      <hr class="divider">
+
       <!-- 読んだ後 -->
       <div class="section conditional" id="sec-after">
         <div class="section-label"><span class="num">③</span><span class="txt">読んだ後</span></div>
@@ -1851,24 +1884,23 @@
         <div class="memo-list" id="impressionList"></div>
         <button class="add-memo-btn" onclick="addImpression()" type="button">＋ 感想を追加</button>
 
-        <div id="characterField" style="display:none;">
-          <label class="field-label">印象に残った人物<span class="opt">何人でも追加できます</span></label>
-          <div class="memo-list" id="characterList"></div>
-          <button class="add-memo-btn" onclick="addCharacter()" type="button">＋ 人物を追加</button>
-        </div>
-
+        <div id="ratingBlock">
         <label class="field-label">評価</label>
         <div class="rating-row">
           <div class="stars" id="stars"></div>
           <span class="rating-label" id="ratingLabel">0.0</span>
         </div>
         <p class="rating-hint">星の左半分／右半分をタップして0.5刻みで評価。同じ位置を再タップすると取り消せます。</p>
+        </div>
+        <p class="field-note" id="ratingOffNote" hidden>評価は読了した本につけます（今は未評価）。</p>
 
-        <label class="field-label">おすすめのひとこと<span class="opt">表紙を大きく見せる画面と、共有する画像に出ます</span></label>
+        <details class="fold" id="recommendFold"><summary>おすすめのひとこと</summary>
         <textarea id="recommendInput" rows="2" placeholder="例：最後の一行で全部ひっくり返る。週末に一気読みしてほしい"></textarea>
+        </details>
 
-        <label class="field-label">次にやりたいこと</label>
+        <details class="fold" id="nextFold"><summary>次にやりたいこと</summary>
         <textarea id="nextActionInput" placeholder="読んで得た気づきをどう行動に移すか"></textarea>
+        </details>
       </div>
 
       <p class="badge-note">書いた内容は自動で保存されます（タイトルを入れた時点から）。<br>入力した記録はこのブラウザ内（localStorage）に保存されます。<br>この端末・このブラウザでのみ参照でき、データ消去で失われます。</p>
@@ -2107,38 +2139,136 @@
     if(backupTimer) clearTimeout(backupTimer);
     backupTimer = setTimeout(sendCloudBackup, 4000);
   }
-  async function sendCloudBackup(){
-    try{
-      if(!books || books.length === 0) return;       // 空は送らない
-      if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // 手元の試験データで本番の控えを上書きしない
-      if(!coversHydrated && !coverDbFailed) return;  // 表紙を戻す前は送らない（表紙の抜けた控えで上書きしない）
-      const payload = { books: books.map(toStoredBook), goals: goals, categories: categories };
-      try{ const inbox = JSON.parse(localStorage.getItem('reading-log-inbox') || '[]'); if(inbox.length) payload.inbox = inbox; }catch(e){}
-      const json = JSON.stringify(payload);
-      if(json === lastBackupJson) return;            // 変化が無ければ送らない
-      const res = await fetch(BACKUP_URL, {
-        method: 'POST',
-        headers: {
-          'apikey': BACKUP_KEY,
-          'Authorization': 'Bearer ' + BACKUP_KEY,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify({
-          app: 'reading-log',
-          data: payload,
-          item_count: books.length,
-          device: navigator.userAgent.slice(0, 120),
-          updated_at: new Date().toISOString()
-        })
+  /* 2026-11-27：控えは「送るだけ」だったので、クラウド側(Muse など)で足した定価が
+     この端末の古い内容で上書きされていた。いまは
+       ① 前に自分が書いた後で誰かが書き換えていたら、その変更を本に取り込む
+       ② そのうえで、読んだ時点から変わっていないときだけ書く（変わっていたらやり直す）
+     の順にする。本や項目を消す取り込みはしない。 */
+  const SYNC_BASE_KEY = 'reading-log-sync-base';     // 前回送った内容の控え（比べる基準）
+  const SYNC_DELETED_KEY = 'reading-log-deleted';    // この端末で消した本（クラウドから復活させない）
+  const SYNC_FIELDS = ['title', 'author', 'publisher', 'isbn', 'status', 'startDate', 'endDate', 'rating', 'synopsis', 'synopsisSource',
+    'format', 'style', 'majorCategory', 'minorCategories', 'kikkake', 'nextAction', 'recommend'];
+  const SYNC_PLUS_FIELDS = ['totalPages', 'currentPage', 'series'];
+  const syncEmpty = v => v === undefined || v === null || v === '' || v === 0 || (Array.isArray(v) && !v.length);
+  const syncSame = (a, b) => (syncEmpty(a) && syncEmpty(b)) || JSON.stringify(a) === JSON.stringify(b);
+  const syncValue = (stored, f) => f === 'status' ? readStoredStatus(stored) : stored[f];
+  function syncSnapshot(stored){
+    const o = {}, p = stored.plus || {};
+    SYNC_FIELDS.forEach(f => { o[f] = syncValue(stored, f); });
+    SYNC_PLUS_FIELDS.forEach(f => { o['plus.' + f] = p[f]; });
+    o.price = p.price;
+    return o;
+  }
+  function readSyncBase(){
+    try{ return JSON.parse(localStorage.getItem(SYNC_BASE_KEY) || 'null'); }catch(e){ return null; }
+  }
+  function readDeletedIds(){
+    try{ return JSON.parse(localStorage.getItem(SYNC_DELETED_KEY) || '[]'); }catch(e){ return []; }
+  }
+  // クラウドの控えにしかない変更を、この端末の本に取り込む。取り込んだ本を返す
+  function mergeRemoteBooks(remoteBooks, base){
+    const changed = [];
+    const deleted = new Set(readDeletedIds());
+    (Array.isArray(remoteBooks) ? remoteBooks : []).forEach(r => {
+      if(!r || !r.id || typeof r.title !== 'string' || !r.title) return;
+      const before = base && base.books ? base.books[r.id] : null;
+      const l = books.find(b => b.id === r.id);
+      if(!l){
+        // クラウド側で新しく足された本だけを加える（前に送ったことがある本・消した本は戻さない）
+        if(!base || before || deleted.has(r.id)) return;
+        const added = normalizeAndMigrateBook(r, books.length, books.length + 1).book;
+        if(added.cover && !/^(https:|data:image\/)/.test(added.cover)) added.cover = null;
+        books.push(added);
+        nextIdNum = computeNextId();
+        changed.push(added);
+        return;
+      }
+      if(!before && foldText(r.title).str !== foldText(l.title).str) return;
+      const ls = toStoredBook(l);
+      let touched = false;
+      const take = (rv, lv, bv) => !syncEmpty(rv) && !syncSame(rv, lv) &&
+        (before ? !syncSame(rv, bv) && (syncEmpty(lv) || syncSame(lv, bv)) : syncEmpty(lv));
+      SYNC_FIELDS.forEach(f => {
+        const rv = syncValue(r, f);
+        if(take(rv, syncValue(ls, f), before && before[f])){ l[f] = rv; touched = true; }
       });
-      if(res.ok){ lastBackupJson = json; }
-      else { console.warn('バックアップ控えの送信に失敗しました', res.status); }
-    }catch(e){
-      // 控えの送信失敗はアプリの動作に影響させない
-      console.warn('バックアップ控えの送信に失敗しました', e);
+      const rp = r.plus || {}, lp = l.plus || {};
+      SYNC_PLUS_FIELDS.forEach(f => {
+        if(take(rp[f], lp[f], before && before['plus.' + f])){ if(!l.plus) l.plus = {}; l.plus[f] = rp[f]; touched = true; }
+      });
+      const price = Number(rp.price) || 0;
+      if(price > 0 && price !== lp.price){
+        const newer = (rp.priceAt || 0) > (lp.priceAt || 0);
+        const editedThere = before && price !== before.price && lp.price === before.price;
+        if(!lp.price || newer || editedThere){
+          if(!l.plus) l.plus = {};
+          Object.assign(l.plus, { price: price, priceBase: Number(rp.priceBase) || 0, priceSource: rp.priceSource || 'muse',
+            priceChecked: true, priceVer: 2, priceAt: rp.priceAt || Date.now() });
+          touched = true;
+        }
+      }
+      if(touched) changed.push(l);
+    });
+    return changed;
+  }
+  let syncRunning = false, syncAgain = false, booksSynced = false;
+  async function sendCloudBackup(){
+    if(!books || books.length === 0) return;       // 空は送らない
+    if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // 手元の試験データで本番の控えを上書きしない
+    if(!coversHydrated && !coverDbFailed) return;  // 表紙を戻す前は送らない（表紙の抜けた控えで上書きしない）
+    if(!booksSynced) return;                       // 端末の本が最新になる前は送らない
+    if(syncRunning){ syncAgain = true; return; }
+    syncRunning = true;
+    try{ await syncCloudBackup(0); }
+    catch(e){ console.warn('バックアップ控えの同期に失敗しました', e); }   // 失敗してもアプリの動作に影響させない
+    finally{
+      syncRunning = false;
+      if(syncAgain){ syncAgain = false; scheduleCloudBackup(); }
     }
   }
+  async function syncCloudBackup(retry){
+    const headers = { 'apikey': BACKUP_KEY, 'Authorization': 'Bearer ' + BACKUP_KEY, 'Content-Type': 'application/json' };
+    const get = async select => {
+      const res = await fetch(BACKUP_URL + '?app=eq.reading-log&select=' + select, { headers, cache: 'no-store' });
+      if(!res.ok) throw new Error('控えの読み込み ' + res.status);
+      return (await res.json())[0] || null;
+    };
+    const base = readSyncBase();
+    const head = await get('updated_at');
+    let extra = (base && base.extra) || {};
+    if(head && (!base || head.updated_at !== base.updatedAt)){
+      // 編集中は取り込まない（開いている画面の内容で上書きしてしまうため）。次の保存・再表示のときに行う
+      if(formIsOpen()){ setTimeout(scheduleCloudBackup, 20000); return; }
+      const row = await get('data,updated_at');
+      const data = (row && row.data) || {};
+      head.updated_at = row.updated_at;
+      const changed = mergeRemoteBooks(data.books, base);
+      extra = Object.assign({}, data); delete extra.books; delete extra.goals; delete extra.categories; delete extra.inbox;
+      if(changed.length){
+        saveBooks();
+        changed.forEach(b => cloudSetBook(b));
+        if(typeof refreshActive === 'function' && !formIsOpen()) refreshActive();
+        showToast('クラウド側の変更を取り込みました（' + changed.length + '冊）');
+      }
+    }
+    const payload = Object.assign({}, extra, { books: books.map(toStoredBook), goals: goals, categories: categories });
+    try{ const inbox = JSON.parse(localStorage.getItem('reading-log-inbox') || '[]'); if(inbox.length) payload.inbox = inbox; }catch(e){}
+    const json = JSON.stringify(payload);
+    if(head && base && head.updated_at === base.updatedAt && json === lastBackupJson) return;   // 変化が無ければ送らない
+    const body = { app: 'reading-log', data: payload, item_count: books.length,
+      device: navigator.userAgent.slice(0, 120), updated_at: new Date().toISOString() };
+    // 読んだ後で誰かが書き換えていたら 0 件になるので、読み直してからやり直す
+    const url = head ? BACKUP_URL + '?app=eq.reading-log&updated_at=eq.' + encodeURIComponent(head.updated_at) + '&select=updated_at' : BACKUP_URL + '?select=updated_at';
+    const res = await fetch(url, { method: head ? 'PATCH' : 'POST', headers: Object.assign({ 'Prefer': 'return=representation' }, headers), body: JSON.stringify(body) });
+    if(!res.ok) throw new Error('控えの書き込み ' + res.status);
+    const rows = await res.json();
+    if(!rows.length){ if(retry < 3) return syncCloudBackup(retry + 1); throw new Error('控えが何度も書き換わりました'); }
+    lastBackupJson = json;
+    const snap = {};
+    payload.books.forEach(b => { snap[b.id] = syncSnapshot(b); });
+    try{ localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ updatedAt: rows[0].updated_at, books: snap, extra: extra })); }catch(e){ console.warn('同期の控えを保存できませんでした', e); }
+  }
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') scheduleCloudBackup(); });
 
   /* ---------- Firebase（端末間同期） ----------
      firebaseConfigはFirebaseコンソール「プロジェクトの設定 > 全般 >
@@ -3057,7 +3187,7 @@
     return b.cover ? '' : ('background:' + palette[b.coverColorIndex % palette.length] + ';');
   }
   function buildCoverBadgesHTML(b){
-    const ratingHTML = b.rating > 0 ? '<div class="book-rating-mini"><span class="s">★</span> ' + b.rating.toFixed(1) + '</div>' : '';
+    const ratingHTML = b.status === 'done' && b.rating > 0 ? '<div class="book-rating-mini"><span class="s">★</span> ' + b.rating.toFixed(1) + '</div>' : '';
     // 読書中は何日目か、ステイ・積読はそれであることを出す。読了は評価だけでよい
     let stateHTML = '';
     if(b.status === 'reading'){
@@ -3198,12 +3328,14 @@
   function statusRank(b){
     return b.status === 'done' ? 0 : b.status === 'reading' ? 1 : b.status === 'stay' ? 2 : 3;
   }
+  const ratingOf = b => b.status === 'done' ? (b.rating || 0) : 0;
   function sortBooks(list){
     const arr = list.slice();
     const within = {
       oldest: (a, b) => sortTimeOf(a) - sortTimeOf(b),
-      'rating-desc': (a, b) => (b.rating || 0) - (a.rating || 0) || sortTimeOf(b) - sortTimeOf(a),
-      'rating-asc': (a, b) => (a.rating || 0) - (b.rating || 0) || sortTimeOf(b) - sortTimeOf(a),
+      // 評価順は、評価を付けた読了本だけを並べる。未評価（読書中・積読など）は後ろ
+      'rating-desc': (a, b) => (ratingOf(b) - ratingOf(a)) || sortTimeOf(b) - sortTimeOf(a),
+      'rating-asc': (a, b) => ((ratingOf(a) || 9) - (ratingOf(b) || 9)) || sortTimeOf(b) - sortTimeOf(a),
       newest: (a, b) => sortTimeOf(b) - sortTimeOf(a)
     };
     const compare = within[sortOrder] || within.newest;
@@ -4030,7 +4162,7 @@
     const metaEl = document.getElementById('shelfMeta');
     metaEl.innerHTML = (narrowed ? '該当 <b>' + filtered.length + '冊</b>' : '全 <b>' + filtered.length + '冊</b>') +
       ' ・ <b>' + escapeHTML(sortName) + '</b>';
-    filtered.forEach(b => grid.appendChild(buildBookCard(b, hitWhere.get(b.id))));
+    appendShelfCards(grid, filtered, hitWhere, isSearching || selectMode);
     fillShelfRow(grid);
     wrap.appendChild(grid);
   }
@@ -4439,7 +4571,7 @@
   // ジャンルごとの平均評価（評価を付けた本だけ）。好きなジャンルが見えるように高い順に並べる
   function buildGenreRatingCard(target){
     const agg = {};
-    target.filter(b => b.rating > 0).forEach(b => {
+    target.filter(b => ratingOf(b) > 0).forEach(b => {
       minorLabelsOf(b).forEach(l => {
         if(!agg[l]) agg[l] = { sum: 0, n: 0 };
         agg[l].sum += b.rating;
@@ -4536,70 +4668,7 @@
 
   function renderStats(){
     renderRecord();
-    // 年ナビ・年間ピルの状態を反映
-    document.getElementById('yearLabel').textContent = statsRange === 'total' ? '全期間' : statsYear + '年';
-    document.getElementById('yearPrevBtn').disabled = (statsRange === 'total');
-    document.getElementById('yearNextBtn').disabled = (statsRange === 'total') || statsYear >= new Date().getFullYear();
-    document.getElementById('rangePill').textContent = statsRange === 'total' ? '全期間' : '年間';
-
-    const target = statsTargetBooks();
-    const body = document.getElementById('statsBody');
-    body.innerHTML =
-      buildSummaryCard(target) +
-      buildMonthlyCard() +
-      buildPaceCard(target) +
-      buildShelfStatusRow() +
-      buildGoalCard() +
-      '<div class="section-heading">残した言葉</div>' +
-      buildWordsCard(target) +
-      buildRecallCard() +
-      '<div class="section-heading">ジャンル</div>' +
-      buildMajorCategoryCard(target) +
-      buildGenreCard(target) +
-      buildGenreRatingCard(target) +
-      buildAuthorCard(target) +
-      buildInsightCard(target);
-
-    // 数字から本そのものへ戻れるようにする
-    body.querySelectorAll('[data-open-book]').forEach(el => {
-      el.addEventListener('click', () => openDetail(el.dataset.openBook));
-    });
-    const againBtn = document.getElementById('recallAgainBtn');
-    if(againBtn) againBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      const screenEl = document.getElementById('screenStats');
-      const keep = screenEl.scrollTop;
-      renderStats();
-      screenEl.scrollTop = keep;   // 引き直しても読んでいた位置のまま
-    });
-
-    body.querySelectorAll('[data-genre-major]').forEach(chip => {
-      chip.addEventListener('click', () => {
-        statsGenreMajor = chip.dataset.genreMajor;
-        renderStats();
-      });
-    });
-    const genreBulkBtn = body.querySelector('#genreBulkBtn');
-    if(genreBulkBtn) genreBulkBtn.addEventListener('click', runGenreBulk);
-
-    body.querySelectorAll('.stat-goal-input').forEach(input => {
-      input.addEventListener('change', () => {
-        const key = input.dataset.goalKey;
-        goals[key] = Math.max(0, parseInt(input.value, 10) || 0);
-        saveGoals();
-        cloudSaveSettings();
-        renderStats();
-      });
-    });
   }
-  document.getElementById('yearPrevBtn').addEventListener('click', () => { statsYear--; renderStats(); });
-  document.getElementById('yearNextBtn').addEventListener('click', () => {
-    if(statsYear < new Date().getFullYear()){ statsYear++; renderStats(); }
-  });
-  document.getElementById('rangePill').addEventListener('click', () => {
-    statsRange = (statsRange === 'year') ? 'total' : 'year';
-    renderStats();
-  });
 
   /* =========================================================
      3. 詳細画面
@@ -4650,7 +4719,7 @@
     return (
       '<div class="memo-toolbar">' +
         '<div class="memo-head">' +
-          '<div class="section-label"><span class="txt">付箋メモ</span><span class="sub">' + count + '</span></div>' +
+          '<div class="section-label"><span class="txt">引用・セリフ</span><span class="sub">' + count + '</span></div>' +
           '<div class="seg" role="group" aria-label="並び順">' + sortHTML + '</div>' +
         '</div>' +
         '<div class="emo-filter-row">' + emoHTML + '</div>' +
@@ -4694,7 +4763,6 @@
         '<div class="memo-top-compact">' +
           whereHTML +
           dateHTML +
-          '<button type="button" class="note-star' + (memo.fav ? ' on' : '') + '" data-memo-star="' + index + '" aria-label="お気に入り">' + (memo.fav ? '★' : '☆') + '</button>' +
         '</div>' +
         (storyText ? '<div class="memo-story-tag">' + escapeHTML(storyText) + '</div>' : '') +
         '<div class="memo-quote">' + (memo.quote ? findTextHTML(memo.quote) : '（引用未入力）') + '</div>' +
@@ -5155,13 +5223,13 @@
     const specRows = buildSpecRows(b);
     if(specRows) html += '<div class="info-card spec-card">' + specRows + '</div>';
     // あらすじ：長ければ4行で畳む。無ければ探すボタン
-    html += '<div class="info-card synopsis-card"><div class="ic-label">あらすじ</div>' + (b.synopsis
-      ? '<div class="synopsis-text clamp" id="detailSynopsis">' + escapeHTML(b.synopsis) + '</div>' +
+    if(b.synopsis){
+      html += '<div class="info-card synopsis-card"><div class="ic-label">あらすじ</div>' +
+        '<div class="synopsis-text clamp" id="detailSynopsis">' + escapeHTML(b.synopsis) + '</div>' +
         '<button class="synopsis-more" type="button" id="detailSynopsisMore" hidden>続きを読む</button>' +
-        (synopsisSourceLabel(b.synopsisSource) ? '<div class="synopsis-src">' + escapeHTML(synopsisSourceLabel(b.synopsisSource)) + '</div>' : '')
-      : '<div class="synopsis-empty"><span>まだありません</span>' +
-          '<button class="auto-pick-btn" type="button" id="detailSynopsisFind">' + PICK_SPARKLE_SVG + 'あらすじを探す</button></div>') +
-      '</div>';
+        (synopsisSourceLabel(b.synopsisSource) ? '<div class="synopsis-src">' + escapeHTML(synopsisSourceLabel(b.synopsisSource)) + '</div>' : '') +
+        '</div>';
+    }
     if(b.kikkake){
       html += '<div class="info-card" data-find-key="kikkake"><div class="ic-label">きっかけ・期待</div><div class="ic-text">' +
         findTextHTML(b.kikkake) + '</div></div>';
@@ -5215,9 +5283,12 @@
     const impressionsToShow = (b.impressions && b.impressions.length)
       ? b.impressions
       : (b.impression ? [{ date: '', text: b.impression }] : []);
-    if(impressionsToShow.length || b.nextAction || b.rating > 0 || b.recommend){
+    if(impressionsToShow.length || b.nextAction || b.status === 'done' || b.recommend){
       html += '<div class="info-card">';
-      if(b.rating > 0){
+      if(b.status === 'done' && !(b.rating > 0)){
+        html += '<div class="ic-label">評価</div><div class="v2-sub" style="margin-bottom:10px">未評価</div>';
+      }
+      if(b.status === 'done' && b.rating > 0){
         html += '<div class="ic-label">評価</div><div class="rating-row" id="detailRatingRow" style="margin-bottom:10px;"></div>';
       }
       if(b.recommend){
@@ -5294,13 +5365,6 @@
     if(connCardEl){
       connCardEl.addEventListener('click', () => openDetail(connCardEl.dataset.connId));
     }
-    el.querySelectorAll('[data-memo-star]').forEach(btn => btn.addEventListener('click', e => {
-      e.stopPropagation();
-      toggleStar('sticky|' + b.id + '|' + btn.dataset.memoStar);
-      const on = !!b.memos[+btn.dataset.memoStar].fav;
-      btn.classList.toggle('on', on);
-      btn.textContent = on ? '★' : '☆';
-    }));
     el.querySelectorAll('.memo-grid .memo-card.compact').forEach(card => {
       card.addEventListener('click', () => card.classList.toggle('expanded'));
     });
@@ -5317,7 +5381,7 @@
         renderDetailBody(b);
       });
     });
-    if(b.rating > 0){
+    if(b.status === 'done' && b.rating > 0){
       const row = document.getElementById('detailRatingRow');
       row.innerHTML = '<div class="stars" style="pointer-events:none;"></div><span class="rating-label">' + b.rating.toFixed(1) + '</span>';
       const starsContainer = row.querySelector('.stars');
@@ -5347,13 +5411,14 @@
     coverEl.style.background = b.cover ? 'none' : palette[b.coverColorIndex % palette.length];
     document.getElementById('detailTitle').innerHTML = escapeHTML(b.title).replace(/\n/g, '<br>');
     const authorEl = document.getElementById('detailAuthor');
-    authorEl.textContent = b.author || '';
+    authorEl.innerHTML = authorLinksHTML(b.author);
     authorEl.style.display = b.author ? 'block' : 'none';
     const publisherEl = document.getElementById('detailPublisher');
     publisherEl.textContent = b.publisher || '';
     publisherEl.style.display = b.publisher ? 'block' : 'none';
     document.getElementById('detailStatusChip').textContent = statusLabelMap[b.status];
     renderDetailBody(b);
+    if(!b.synopsis) setTimeout(() => autoSynopsis(b.id), 300);
     v2SyncDetailChrome(b);
   }
   let detailReturn = 'List';   // 詳細を開く前にいた画面（戻るボタンの行き先）
@@ -5740,6 +5805,8 @@
       endDateInput.disabled = false;
       endDateLabel.innerHTML = '読み終わった日<span class="opt">推奨</span>';
     }
+    document.getElementById('ratingBlock').hidden = status !== 'done';
+    document.getElementById('ratingOffNote').hidden = status === 'done';
     clearFieldErrors();
   }
   function setStatusUI(status){
@@ -6038,9 +6105,8 @@
      人物欄を使う大分類（既定は小説）を選んだときに現れる。すでに人物が
      書いてある本は、大分類を変えても消えないよう欄を出したままにする。 */
   function updateCharacterFieldVisibility(){
-    const hasCards = document.querySelectorAll('#characterList .character-card').length > 0;
-    document.getElementById('characterField').style.display =
-      (majorHasCharacters(selectedMajorId) || hasCards) ? '' : 'none';
+    // どの本でも畳んだまま置いておく。書いてある本は開いて見せる
+    if(document.querySelectorAll('#characterList .character-card').length) document.getElementById('characterFold').open = true;
   }
   function buildFormCharacterCard(character){
     const card = document.createElement('div');
@@ -6402,6 +6468,7 @@
     formLoadedCover = { src: null, auto: false };
     rating = 0;
     renderStars();
+    v3ResetForm();
     // 追加するのはたいてい「今日から読み始める本」なので、日付を先に入れておく
     startDateInput.value = todayStr();
     endDateInput.value = '';
@@ -6451,6 +6518,7 @@
     endDateInput.value = b.endDate || '';
     setStatusUI(b.status);
     refreshMemoStorySelects();
+    v3LoadForm(b);
   }
   function collectFormData(){
     return {
@@ -6476,6 +6544,7 @@
       synopsis: document.getElementById('synopsisInput').value.trim(),
       synopsisSource: formSynopsisSource(),
       isbn: formIsbn,
+      extra: v3CollectExtra(),
       cover: coverImg ? coverImg.src : null,
       // 今の表紙が、自動入力で入れたもの（この画面で入れた、または前から自動の表紙のまま）か
       coverAuto: !!coverImg && ((!!autoFilled.cover && coverImg.src === autoFilled.cover) ||
@@ -6556,7 +6625,10 @@
   }
   /* フォームの内容を本の記録に書き込む（保存ボタンと自動保存で共通）。
      新しい本は最初の1回で登録し、editingBookId を立てて以後は同じ記録を上書きする。 */
-  function commitFormData(data){
+  function commitFormData(formData){
+    const data = Object.assign({}, formData);
+    const extra = data.extra;
+    delete data.extra;
     let savedBook;
     if(editingBookId){
       const idx = books.findIndex(b => b.id === editingBookId);
@@ -6580,9 +6652,10 @@
       books.push(savedBook);
       editingBookId = savedBook.id;
     }
+    v3ApplyExtra(savedBook, extra);
     saveBooks();   // ← ここでローカル永続化
     cloudSetBook(savedBook);   // ← クラウドにも反映（他端末に同期）
-    if(typeof autoFillBookInfo === 'function' && !(savedBook.plus && savedBook.plus.totalPages)) setTimeout(autoFillBookInfo, 8000);   // 定価・ページ数を自動で調べる
+    if(typeof autoFillBookInfo === 'function' && !(savedBook.plus && savedBook.plus.totalPages && savedBook.plus.price && savedBook.synopsis)) setTimeout(autoFillBookInfo, 8000);   // 定価・ページ数・あらすじを自動で調べる
     return savedBook;
   }
 
@@ -6782,12 +6855,6 @@
   document.getElementById('findPrevBtn').addEventListener('click', () => stepFind(-1));
   document.getElementById('findNextBtn').addEventListener('click', () => stepFind(1));
   document.getElementById('findCloseBtn').addEventListener('click', closeFind);
-  // 下にスクロールしたら固定ヘッダーを縮める（上に戻すと検索窓も戻る）
-  const listScreenEl = document.getElementById('screenList');
-  listScreenEl.addEventListener('scroll', () => {
-    document.getElementById('listHeader').classList.toggle('compact', listScreenEl.scrollTop > 60);
-  });
-
   /* ---------- 並び替え ---------- */
   function renderSortPickerList(){
     const list = document.getElementById('sortPickerList');
@@ -6960,7 +7027,15 @@
     el.textContent = 'この端末の保存：文章 ' + (textKB >= 1024 ? (textKB / 1024).toFixed(1) + 'MB' : textKB + 'KB') +
       '・表紙 ' + coverCount + '冊' + (where ? '（' + where + '）' : '');
   }
-  function openDataMenu(){ refreshDataMenuAuthUI(); refreshStorageInfo(); renderSettings(); showScreen('Settings'); }
+  let settingsReturn = 'Home';
+  function openDataMenu(){
+    const from = document.querySelector('.app-screen.active');
+    if(from && from.id !== 'screenSettings') settingsReturn = from.id.replace('screen', '');
+    refreshDataMenuAuthUI(); refreshStorageInfo(); renderSettings(); showScreen('Settings');
+  }
+  document.getElementById('settingsBackBtn').addEventListener('click', () => {
+    if(settingsReturn === 'List') goToList(); else if(settingsReturn === 'Stats') openRecord(); else goHome();
+  });
   function closeDataMenu(){ /* 設定は画面になったので閉じるものは無い */ }
 
   function exportBooks(){
@@ -7185,6 +7260,7 @@
   }
   function cloudDeleteBook(id){
     const token = markPendingCloud('del', id);
+    try{ localStorage.setItem(SYNC_DELETED_KEY, JSON.stringify(readDeletedIds().filter(x => x !== id).concat(id).slice(-300))); }catch(e){}
     if(!currentUser || !db) return;
     db.collection('users').doc(currentUser.uid).collection('books').doc(id).delete()
       .then(() => clearPendingCloud('del', id, token))
@@ -7274,6 +7350,8 @@
       nextIdNum = computeNextId();
       saveBooks();
       withPending.resend.forEach(fn => fn());
+      booksSynced = true;
+      scheduleCloudBackup();
       // 移行で内容が変わった記録（旧ステータス統合・タグ移行・著者名の空白詰め・
       // createdAt付与）はクラウド側にも書き戻し、次回の同期で再び移行が走って
       // 並び順がぶれることのないようにする。
@@ -8334,6 +8412,8 @@
     let isbn = info.isbn || '';
     if(!isbn) isbn = await withTimeoutValue(findIsbnByTitle(title, author).catch(() => ''), 8000, '');
     if(isbn){
+      const fromHanmoto = await withTimeoutValue(fetchHanmoto(isbn).then(h => (h && h.description) || '').catch(() => ''), 12000, '');
+      if(fromHanmoto) return { text: trimSynopsis(fromHanmoto), source: 'publisher', isbn };
       const fromPublisher = await withTimeoutValue(fetchOpenBdSynopsis(isbn).catch(() => ''), 6000, '');
       if(fromPublisher) return { text: trimSynopsis(fromPublisher), source: 'publisher', isbn };
       const fromGoogle = await withTimeoutValue(fetchGoogleSynopsis(isbn).catch(() => ''), 6000, '');
@@ -8551,6 +8631,7 @@
     // ISBN を覚えておき、あらすじ（出版社の内容紹介）も一緒に入れる
     formIsbn = book.isbn || '';
     fillFormSynopsis(false, { isbn: formIsbn });
+    v3FillFormPrice(formIsbn, token);
 
     const categoryKey = () => [selectedMajorId, selectedMinorIds.join(','), selectedFormat, selectedStyle].join('|');
     let baseMsg = '', coverSearching = false;   // あとから分類がノンフィクションに変わったら書き換える
@@ -10323,6 +10404,7 @@
   Promise.race([hydrateCovers(), new Promise(r => setTimeout(r, 2500))]).then(() => bootApp());
 </script>
 <script src="v2.js"></script>
+<script src="v3.js"></script>
 
 </body>
 </html>

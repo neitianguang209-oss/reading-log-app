@@ -25,7 +25,8 @@ const ui = {
   period: 'month', periodOffset: 0, trend: 'count',
   memoFilter: 'all', memoQuery: '', memoShow: 40, bankShow: 40, readingOpen: false
 };
-let shelfFolder = null;      // null=すべて / '★' / フォルダ名
+let shelfFolder = null;      // null=すべて / フォルダ名
+let shelfAuthor = '';        // 著者名でたどる
 let shelfMore = false;
 let shelfRating = 0, shelfYear = '', shelfTag = '';
 
@@ -62,26 +63,45 @@ function coverHTML(b, attrs){
   return '<span class="v2-cover" ' + (attrs || '') + ' style="' + coverBgStyle(b) + '">' +
     (b.cover ? '<img src="' + esc(b.cover) + '" alt="" loading="lazy" decoding="async">' : '<b>' + esc(monogram(b.title)) + '</b>') + '</span>';
 }
+// いまのページは、記録したページと付箋(本編)・メモに書いたページの大きい方
+function currentPageOf(b){
+  const p = plusOf(b);
+  const pages = (b.memos || []).filter(m => !m.section).map(m => parseInt(m.page, 10))
+    .concat((p.notes || []).map(n => parseInt(n.page, 10)), [p.currentPage || 0]).filter(n => n > 0);
+  const max = pages.length ? Math.max(...pages) : 0;
+  return p.totalPages && max > p.totalPages ? p.totalPages : max;
+}
 function progressOf(b){
   const p = plusOf(b);
-  if(!p.totalPages || !p.currentPage) return null;
-  return { cur: p.currentPage, total: p.totalPages, pct: Math.min(100, Math.round(p.currentPage / p.totalPages * 100)) };
+  if(!p.totalPages) return null;
+  const cur = b.status === 'done' ? p.totalPages : currentPageOf(b);
+  if(!cur) return null;
+  return { cur, total: p.totalPages, pct: Math.min(100, Math.round(cur / p.totalPages * 100)) };
 }
 function progressHTML(b){
   if(!settings.showPages) return '';
   const g = progressOf(b);
   return g ? '<div class="v2-progress"><i style="width:' + g.pct + '%"></i></div><div class="v2-sub">' + g.cur + ' / ' + g.total + 'ページ・' + g.pct + '%</div>' : '';
 }
-const frogSVG = () => '<svg class="frog" viewBox="0 0 120 104" aria-hidden="true">' +
-  '<circle cx="42" cy="24" r="14" fill="#8CC98F"/><circle cx="78" cy="24" r="14" fill="#8CC98F"/>' +
-  '<ellipse cx="60" cy="44" rx="34" ry="25" fill="#8CC98F"/>' +
-  '<circle cx="42" cy="22" r="5" fill="#fff"/><circle cx="78" cy="22" r="5" fill="#fff"/><circle cx="43" cy="23" r="3" fill="#1D2B20"/><circle cx="77" cy="23" r="3" fill="#1D2B20"/>' +
-  '<path d="M50 46q10 8 20 0" fill="none" stroke="#1D2B20" stroke-width="2.4" stroke-linecap="round"/>' +
-  '<circle cx="36" cy="46" r="4.5" fill="#EFA59A" opacity=".8"/><circle cx="84" cy="46" r="4.5" fill="#EFA59A" opacity=".8"/>' +
-  '<path d="M40 62L60 58l20 4 24 34q-44 12-88 0z" fill="#D99A4E"/><path d="M25 84q35 9 70 0" fill="none" stroke="#FBF1DC" stroke-width="3" stroke-dasharray="5 4"/>' +
-  '<path d="M43 63q17 9 34 0" fill="none" stroke="#B4742F" stroke-width="3" stroke-linecap="round"/>' +
-  '<path d="M42 78l18 5 18-5v18l-18 5-18-5z" fill="#FBF8F1" stroke="#1D2B20" stroke-width="2" stroke-linejoin="round"/><path d="M60 83v18" stroke="#1D2B20" stroke-width="2"/>' +
-  '<ellipse cx="41" cy="88" rx="6" ry="5" fill="#8CC98F"/><ellipse cx="79" cy="88" rx="6" ry="5" fill="#8CC98F"/></svg>';
+const frogSVG = () => '<svg class="frog" viewBox="130 150 352 372" aria-hidden="true">' +
+  '<circle cx="238" cy="208" r="44" fill="#8CC48A"/>' +
+  '<circle cx="374" cy="208" r="44" fill="#8CC48A"/>' +
+  '<ellipse cx="306" cy="285" rx="130" ry="89" fill="#8CC48A"/>' +
+  '<circle cx="238" cy="210" r="21" fill="#fff"/>' +
+  '<circle cx="374" cy="210" r="21" fill="#fff"/>' +
+  '<circle cx="238" cy="212" r="12" fill="#1F3522"/>' +
+  '<circle cx="374" cy="212" r="12" fill="#1F3522"/>' +
+  '<circle cx="214" cy="300" r="17" fill="#D9A592"/>' +
+  '<circle cx="398" cy="300" r="17" fill="#D9A592"/>' +
+  '<path d="M267 300q39 33 78 0" fill="none" stroke="#1F3522" stroke-width="9" stroke-linecap="round"/>' +
+  '<path fill="#D2944A" d="M236 360l70-14 70 14 94 130q-164 46-328 0z"/>' +
+  '<path d="M236 361q70 38 140 0" fill="none" stroke="#B0732F" stroke-width="11" stroke-linecap="round"/>' +
+  '<path d="M189 443l17 3M423 443l-17 3" stroke="#F6F1E4" stroke-width="11"/>' +
+  '<path d="M237 423l69 17 69-17v68l-69 18-69-18z" fill="#FAF7EC" stroke="#1F3522" stroke-width="9" stroke-linejoin="round"/>' +
+  '<path d="M306 440v66" stroke="#1F3522" stroke-width="9"/>' +
+  '<ellipse cx="234" cy="460" rx="23" ry="19" fill="#8CC48A"/>' +
+  '<ellipse cx="378" cy="460" rx="23" ry="19" fill="#8CC48A"/>' +
+  '</svg>';
 
 /* ---------- 本への書き込み（必ずここを通す） ---------- */
 function updateBook(id, fn){
@@ -115,6 +135,7 @@ function markDone(id){
   cloudSetBook(b);
   const price = plusOf(b).price;
   showToast(price ? '読了。読書貯金に ' + yen(price) + ' 積みました' : '読了にしました。定価を入れると読書貯金に積まれます');
+  openDoneSheet(id);
   autoFillBookInfo();
 }
 
@@ -125,6 +146,7 @@ function applySettings(){
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if(meta) meta.content = theme === 'light' ? '#F5F5F2' : '#101211';
+  document.documentElement.dataset.color = settings.bank;
   document.body.classList.toggle('no-frog', !settings.frog);
 }
 function saveSettings(){ writeJSON(V2_SETTINGS_KEY, settings); applySettings(); }
@@ -136,7 +158,7 @@ function renderSettings(){
   $('settingsV2').innerHTML =
     '<div class="v2-sec"><h2>テーマ</h2></div><div class="v2-seg">' + seg.map(s => '<button type="button" data-theme-set="' + s[0] + '" class="' + (settings.theme === s[0] ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div>' +
     '<div class="v2-sec"><h2>表示</h2></div><div class="v2-card">' + toggle('showTime', '読書時間') + toggle('showPages', 'ページ数・進み具合') + toggle('frog', 'かえる') +
-    '<div class="set-line"><span>通帳の色</span></div><div class="swatches">' + BANK_COLORS.map(c => '<button type="button" data-bank="' + c[0] + '" class="' + (settings.bank === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" aria-label="通帳の色 ' + c[0] + '"></button>').join('') + '</div></div>';
+    '<div class="set-line"><span>テーマの色（ボタン・本棚・通帳）</span></div><div class="swatches">' + BANK_COLORS.map(c => '<button type="button" data-bank="' + c[0] + '" class="' + (settings.bank === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" aria-label="テーマの色 ' + c[0] + '"></button>').join('') + '</div></div>';
   $('preV2Btn').style.display = localStorage.getItem('reading-log-pre-v2') ? '' : 'none';
 }
 $('settingsV2').addEventListener('click', e => {
@@ -172,19 +194,19 @@ function findNote(id){
 // 本をまたいだメモの一覧。付箋と感想は元の記録をそのまま見せるだけ
 function allMemos(){
   const out = [];
-  const addNote = (n, b) => out.push({ kind: 'note', id: n.id, book: b, type: noteTypeLabel(n.type), typeKey: n.type, text: n.body, date: n.createdAt ? dateOfMs(n.createdAt) : '', ts: n.createdAt || 0, fav: !!n.favorite, imp: !!n.important, act: !!n.actionable || n.type === 'try', tags: n.tags || [], page: n.page || '' });
+  const addNote = (n, b) => out.push({ kind: 'note', id: n.id, book: b, type: noteTypeLabel(n.type), typeKey: n.type, text: n.body, date: n.createdAt ? dateOfMs(n.createdAt) : '', ts: n.createdAt || 0, imp: !!n.important, act: !!n.actionable || n.type === 'try', tags: n.tags || [], page: n.page || '' });
   readInbox().forEach(n => addNote(n, null));
   books.forEach(b => {
     (plusOf(b).notes || []).forEach(n => addNote(n, b));
     (b.memos || []).forEach((m, i) => {
       const text = [m.quote, m.insight].filter(Boolean).join('\n— ');
       if(!text) return;
-      out.push({ kind: 'sticky', index: i, book: b, type: '付箋', typeKey: m.quote ? 'quote' : 'learn', text, date: m.date || '', ts: m.date ? dateToTime(m.date) : 0, fav: !!m.fav, tags: m.emotions || [], page: m.page || '' });
+      out.push({ kind: 'sticky', index: i, book: b, type: '付箋', typeKey: m.quote ? 'quote' : 'learn', text, date: m.date || '', ts: m.date ? dateToTime(m.date) : 0, tags: m.emotions || [], page: m.page || '' });
     });
     (b.impressions || []).forEach((imp, i) => {
       if(!imp || !imp.text) return;
       const d = imp.date || '';
-      out.push({ kind: 'impression', index: i, book: b, type: '感想', typeKey: 'thought', text: imp.text, date: d, ts: d ? dateToTime(d) : 0, fav: !!imp.fav, tags: [] });
+      out.push({ kind: 'impression', index: i, book: b, type: '感想', typeKey: 'thought', text: imp.text, date: d, ts: d ? dateToTime(d) : 0, tags: [] });
     });
   });
   return out.sort((a, b) => b.ts - a.ts);
@@ -198,30 +220,12 @@ function noteCardHTML(m, hideBook){
   if(m.act) foot.push('実践');
   (m.tags || []).forEach(t => foot.push('#' + t));
   return '<div class="note" data-memo="' + esc(key) + '"' + (m.kind === 'note' ? ' data-find-key="note:' + esc(m.id) + '"' : '') + '>' +
-    '<div class="note-top"><span class="note-type">' + esc(m.type) + '</span><span>' + (m.date ? esc(m.date.replace(/-/g, '.')) : '') + '</span>' +
-    '<button type="button" class="note-star' + (m.fav ? ' on' : '') + '" data-star="' + esc(key) + '" aria-label="お気に入り">' + (m.fav ? '★' : '☆') + '</button></div>' +
+    '<div class="note-top"><span class="note-type">' + esc(m.type) + '</span><span class="num">' + (m.date ? esc(m.date.replace(/-/g, '.')) : '') + '</span></div>' +
     '<div class="note-body">' + esc(m.text) + '</div>' +
     (foot.length ? '<div class="note-foot">' + foot.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') + '</div>';
 }
-function toggleStar(key){
-  const [kind, a, i] = key.split('|');
-  if(kind === 'note'){
-    const f = findNote(a);
-    if(!f) return;
-    if(f.bookId) updateBook(f.bookId, p => { const n = p.notes.find(x => x.id === a); n.favorite = !n.favorite; });
-    else writeInbox(readInbox().map(n => n.id === a ? Object.assign({}, n, { favorite: !n.favorite }) : n));
-  } else {
-    const b = bookById(a);
-    const item = b && (kind === 'sticky' ? b.memos : b.impressions)[+i];
-    if(!item) return;
-    if(item.fav) delete item.fav; else item.fav = true;
-    saveBooks(); cloudSetBook(b);
-  }
-}
 // メモ一覧・詳細のメモを押したとき
 function handleMemoClick(e){
-  const star = e.target.closest('[data-star]');
-  if(star){ e.stopPropagation(); toggleStar(star.dataset.star); refreshActive(); return true; }
   const card = e.target.closest('[data-memo]');
   if(!card) return false;
   const [kind, a, i] = card.dataset.memo.split('|');
@@ -262,12 +266,14 @@ function openQuickMenu(){
   const icon = d => '<svg viewBox="0 0 24 24">' + d + '</svg>';
   const target = activeSession ? bookById(activeSession.bookId) : currentReading()[0];
   const el = openSheet('なにをする？',
+    '<button type="button" class="quick-action" data-q="quote">' + icon('<path d="M7 7h4v5a4 4 0 0 1-4 4M15 7h4v5a4 4 0 0 1-4 4"/>') + '<span>引用・セリフを残す<small>読んでいる途中の付箋。声でも入ります</small></span></button>' +
     '<button type="button" class="quick-action" data-q="memo">' + icon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') + '<span>クイックメモ<small>思いついたことを、そのまま</small></span></button>' +
     '<button type="button" class="quick-action" data-q="read">' + icon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>') + '<span>' + (activeSession ? '読書中の画面を開く' : '読書を始める') + '<small>' + (target ? esc(oneLine(target.title)) : '本を選んで時間を測る') + '</small></span></button>' +
     '<button type="button" class="quick-action" data-q="add">' + icon('<path d="M12 5v14M5 12h14"/>') + '<span>本を追加<small>バーコード・題名検索も使えます</small></span></button>');
   el.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', () => {
     closeSheet();
-    if(btn.dataset.q === 'memo') openMemoSheet({});
+    if(btn.dataset.q === 'quote') openQuoteSheet(target ? target.id : '');
+    else if(btn.dataset.q === 'memo') openMemoSheet({});
     else if(btn.dataset.q === 'add') openFormNew();
     else if(activeSession) openReading();
     else openStartSheet();
@@ -284,23 +290,24 @@ function openMemoSheet(opts){
   const src = found ? found.note : (draft || {});
   const defaultBook = found ? found.bookId : (opts.bookId || (draft && draft.bookId) || (reading ? reading.id : ''));
   let type = src.type || 'thought';
-  const flags = { favorite: !!src.favorite, important: !!src.important, actionable: !!src.actionable };
+  const flags = { important: !!src.important, actionable: !!src.actionable };
   const el = openSheet(found ? 'メモを直す' : 'クイックメモ',
     '<textarea class="v2-input" id="memoBody" placeholder="感じたこと・気になった一文・学び… キーボードのマイクで声でも入ります">' + esc(src.body || '') + '</textarea>' +
     '<button type="button" class="v2-btn fill" id="memoSave" style="width:100%;margin-top:10px;padding:14px;">保存</button>' +
-    '<label class="v2-label">本（あとから紐づけてもよい）</label><select class="v2-input" id="memoBook">' + bookOptions(defaultBook, '本を選ばない') + '</select>' +
+    '<label class="v2-label">本（あとから紐づけてもよい）</label><div class="v2-chips" id="memoBookPicks" style="margin-bottom:8px"></div><select class="v2-input" id="memoBook">' + bookOptions(defaultBook, '本を選ばない') + '</select>' +
     '<label class="v2-label">種類</label><div class="v2-chips" id="memoTypes">' + NOTE_TYPES.map(t => '<button type="button" class="v2-chip' + (t[0] === type ? ' on' : '') + '" data-type="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
-    '<label class="v2-label">印</label><div class="v2-chips" id="memoFlags">' + [['favorite', '★ お気に入り'], ['important', '重要'], ['actionable', '実践する']].map(f => '<button type="button" class="v2-chip' + (flags[f[0]] ? ' on' : '') + '" data-flag="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' +
-    '<label class="v2-label">タグ（空白か「、」で区切る）</label><input class="v2-input" id="memoTags" value="' + esc((src.tags || []).join(' ')) + '">' +
+    '<label class="v2-label">印</label><div class="v2-chips" id="memoFlags">' + [['important', '重要'], ['actionable', '実践する']].map(f => '<button type="button" class="v2-chip' + (flags[f[0]] ? ' on' : '') + '" data-flag="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' +
+    '<label class="v2-label">タグ（空白か「、」で区切る）</label><div class="v2-chips" id="memoTagPicks" style="margin-bottom:8px"></div><input class="v2-input" id="memoTags" value="' + esc((src.tags || []).join(' ')) + '">' +
     '<label class="v2-label">ページ</label><input class="v2-input" id="memoPage" type="number" inputmode="numeric" value="' + esc(src.page || '') + '">' +
     (found ? '<button type="button" class="v2-btn quiet" id="memoDelete" style="width:100%;margin-top:18px;color:var(--danger)">このメモを削除する</button>' : ''));
   const body = el.querySelector('#memoBody');
   const collect = () => ({
     body: body.value.trim(), type, tags: splitTags(el.querySelector('#memoTags').value), page: el.querySelector('#memoPage').value,
-    favorite: flags.favorite, important: flags.important, actionable: flags.actionable
+    important: flags.important, actionable: flags.actionable
   });
   const keepDraft = () => { if(!found) writeJSON(DRAFT_KEY, body.value.trim() ? Object.assign(collect(), { bookId: el.querySelector('#memoBook').value }) : null); };
   el.addEventListener('input', keepDraft);
+  bindMemoPicks(el, keepDraft);
   el.querySelector('#memoTypes').addEventListener('click', e => {
     const c = e.target.closest('[data-type]'); if(!c) return;
     type = c.dataset.type;
@@ -395,14 +402,14 @@ function renderReading(){
     '<div class="reading-time" id="readingTime"' + (settings.showTime ? '' : ' hidden') + '>' + clockText(elapsedOf(activeSession)) + '</div>' +
     (b ? progressHTML(b) : '') +
     '<div class="reading-btns"><button type="button" class="v2-btn" data-r="pause">' + (paused ? '再開' : '一時停止') + '</button>' +
-    '<button type="button" class="v2-btn fill" data-r="end">読書終了</button><button type="button" class="v2-btn" data-r="memo">メモ</button></div>';
+    '<button type="button" class="v2-btn fill" data-r="end">読書終了</button><button type="button" class="v2-btn" data-r="quote">引用</button></div>';
 }
 $('readingOverlay').addEventListener('click', e => {
   const t = e.target.closest('[data-r]');
   if(!t || !activeSession) return;
   const act = t.dataset.r;
   if(act === 'close') closeReading();
-  else if(act === 'memo') openMemoSheet({ bookId: activeSession.bookId });
+  else if(act === 'quote') openQuoteSheet(activeSession.bookId);
   else if(act === 'end') openEndSheet();
   else {
     if(activeSession.pausedAt){ activeSession.pausedMs += Date.now() - activeSession.pausedAt; activeSession.pausedAt = 0; }
@@ -421,11 +428,12 @@ function openEndSheet(){
   const el = openSheet('読書終了',
     '<label class="v2-label">読んだ時間（分）' + (elapsed > 4 * 3600000 ? '　※長いので、止め忘れなら直してください' : '') + '</label><input class="v2-input" id="endMinutes" type="number" inputmode="numeric" min="1" value="' + minutes + '">' +
     (b ? '<label class="v2-label">どの本を</label><div>『' + esc(oneLine(b.title)) + '』</div>' : '<label class="v2-label">本を選ぶ</label><select class="v2-input" id="endBook">' + bookOptions('') + '</select>') +
-    '<label class="v2-label">今のページ（任意）</label><input class="v2-input" id="endPage" type="number" inputmode="numeric" value="' + esc(p.currentPage || '') + '">' +
+    '<label class="v2-label">今のページ（任意）</label><input class="v2-input" id="endPage" type="number" inputmode="numeric" value="' + esc((b && currentPageOf(b)) || '') + '">' + pageStepHTML('endPage') +
     '<label class="v2-label">全部で何ページ（任意）</label><input class="v2-input" id="endTotal" type="number" inputmode="numeric" value="' + esc(p.totalPages || '') + '">' +
     (b && b.status !== 'done' ? '<div class="set-line" style="margin-top:12px"><span>この本を読了にする</span><button type="button" class="v2-chip" id="endDone">読了にする</button></div>' : '') +
     '<button type="button" class="v2-btn fill" id="endSave" style="width:100%;margin-top:16px;padding:14px">記録する</button>' +
     '<button type="button" class="v2-btn quiet" id="endDiscard" style="width:100%;margin-top:10px">記録せずにやめる</button>');
+  bindPageStep(el);
   let done = false;
   const doneBtn = el.querySelector('#endDone');
   if(doneBtn) doneBtn.addEventListener('click', () => { done = !done; doneBtn.classList.toggle('on', done); });
@@ -519,13 +527,25 @@ const balanceNow = () => doneList().reduce((s, b) => s + (plusOf(b).price || 0),
    分からないときは空のまま（推測した金額は入れない）。 */
 const taxIn = base => Math.floor(base * 110 / 100);
 const bookIsbn = b => b.isbn || plusOf(b).isbn || '';
+const BOOK_INFO_URL = 'https://gzayrjlhruhvklsidraw.supabase.co/functions/v1/book-info';
+const PRICE_SOURCE_LABEL = { hanmoto: '版元ドットコム', openbd: 'openBD', ndl: '国会図書館', manual: '自分で入力', muse: 'クラウドで登録', official: '出版社公式' };
+async function fetchHanmoto(isbn){
+  if(!/^97[89]\d{10}$/.test(isbn)) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 14000);
+  try{
+    const res = await fetch(BOOK_INFO_URL + '?isbn=' + isbn, { headers: { apikey: BACKUP_KEY }, signal: ctrl.signal });
+    if(!res.ok) throw new Error('book-info ' + res.status);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+/* 出どころの順番：版元ドットコム(出版社が登録する今の定価) → openBD → 国会図書館(発売当時の定価のことがある) */
 async function fetchPriceInfo(isbn, skipNdl){
-  let base = 0, pages = 0, source = '', reached = false, ndlOk = false;
-  if(!skipNdl) try{
-    const items = await fetchNdl({ isbn: isbn, cnt: 20 });
-    reached = true; ndlOk = true;
-    items.forEach(it => { if(!base && it.price){ base = it.price; source = 'ndl'; } if(!pages && it.pages && it.paper) pages = it.pages; });
-  }catch(e){ console.warn('国会図書館から定価を取れませんでした', e); }
+  let base = 0, pages = 0, source = '', reached = false, ndlOk = false, official = false;
+  try{
+    const h = await fetchHanmoto(isbn);
+    if(h){ reached = true; official = true; if(h.price){ base = h.price; source = 'hanmoto'; } if(h.pages) pages = h.pages; }
+  }catch(e){ console.warn('版元ドットコムから定価を取れませんでした', e); }
   if(!base || !pages){
     try{
       const o = await fetchOpenBd(isbn);
@@ -533,7 +553,13 @@ async function fetchPriceInfo(isbn, skipNdl){
       if(o){ if(!base && o.price){ base = o.price; source = 'openbd'; } if(!pages && o.pages) pages = o.pages; }
     }catch(e){ console.warn('openBD から定価を取れませんでした', e); }
   }
-  return { base, pages, source, reached, ndlOk };
+  if((!base || !pages) && !skipNdl) try{
+    const items = await fetchNdl({ isbn: isbn, cnt: 20 });
+    reached = true; ndlOk = true;
+    items.forEach(it => { if(!base && it.price){ base = it.price; source = 'ndl'; } if(!pages && it.pages && it.paper) pages = it.pages; });
+  }catch(e){ console.warn('国会図書館から定価を取れませんでした', e); }
+  if(base && pages) ndlOk = true;   // もう国会図書館に聞くことは無い
+  return { base, pages, source, reached, ndlOk, official };
 }
 let fillingInfo = false;
 const infoTried = new Set();   // この起動で調べた本（同じ本を何度も問い合わせない）
@@ -561,7 +587,9 @@ async function findPagesByTitle(b){
   const same = found.length && Math.max(...found) - Math.min(...found) <= 8;
   return { pages: same ? found[0] : 0, ok: true };
 }
-const needsPrice = b => !!bookIsbn(b) && !plusOf(b).priceChecked;
+// 前に国会図書館・openBD から入れた定価は、一度だけ出版社の今の定価で確かめ直す（自分で入れた金額は触らない）
+const needsRecheck = b => ['ndl', 'openbd'].includes(plusOf(b).priceSource) && plusOf(b).priceVer !== 2;
+const needsPrice = b => !!bookIsbn(b) && (!plusOf(b).priceChecked || needsRecheck(b));
 const needsPages = b => !plusOf(b).totalPages && !plusOf(b).pagesChecked;
 async function autoFillBookInfo(){
   if(fillingInfo || navigator.onLine === false) return;
@@ -593,12 +621,18 @@ async function autoFillBookInfo(){
       const priceDone = !!isbn && (info.ndlOk || !!info.base);
       const pagesDone = pagesOk || !!info.pages;
       if(pagesDone && (priceDone || !isbn)) infoTried.add(t.id);
-      const gotPrice = info.base && !plusOf(now).price, gotPages = info.pages && !plusOf(now).totalPages;
-      if(priceDone || pagesDone || gotPrice || gotPages){
+      const fix = needsRecheck(now) && info.source === 'hanmoto';
+      const gotPrice = info.base && (!plusOf(now).price || fix), gotPages = info.pages && !plusOf(now).totalPages;
+      const checked = needsRecheck(now) && info.official;
+      if(priceDone || pagesDone || gotPrice || gotPages || checked){
         updateBook(t.id, p => {
           if(priceDone) p.priceChecked = true;
           if(pagesDone) p.pagesChecked = true;
-          if(gotPrice){ p.price = taxIn(info.base); p.priceBase = info.base; p.priceSource = info.source; }
+          if(info.official) p.priceVer = 2;
+          if(gotPrice){
+            if(p.price !== taxIn(info.base)) p.priceAt = Date.now();
+            p.price = taxIn(info.base); p.priceBase = info.base; p.priceSource = info.source;
+          }
           if(gotPages) p.totalPages = info.pages;
         });
         if(gotPrice || gotPages) changed++;
@@ -606,6 +640,7 @@ async function autoFillBookInfo(){
       await sleep(3000);   // 続けて問い合わせると断られるので、間をあける
     }
     if(changed && !sheet.classList.contains('show')) refreshActive();
+    await fillSynopses();
   } finally {
     fillingInfo = false;
     if(busy >= 3 && infoRetry < 3){ infoRetry++; setTimeout(autoFillBookInfo, 5 * 60000); }
@@ -624,6 +659,8 @@ function openPriceSheet(bookId){
   const apply = (price, extra) => {
     updateBook(bookId, plus => {
       plus.priceChecked = true;
+      plus.priceVer = 2;
+      plus.priceAt = Date.now();
       if(price){ plus.price = price; Object.assign(plus, extra); }
       else { delete plus.price; delete plus.priceBase; delete plus.priceSource; }
       if(extra.pages && !plus.totalPages) plus.totalPages = extra.pages;
@@ -635,9 +672,13 @@ function openPriceSheet(bookId){
   el.querySelector('#priceFind').addEventListener('click', async e => {
     const btn = e.currentTarget, box = el.querySelector('#priceCands');
     btn.disabled = true; btn.textContent = '探しています…';
-    let list = [];
+    let list = [], official = null;
     try{
-      if(bookIsbn(b)) list = await fetchNdl({ isbn: bookIsbn(b), cnt: 20 });
+      if(bookIsbn(b)){
+        const h = await fetchHanmoto(bookIsbn(b)).catch(() => null);
+        if(h && h.price) official = { title: oneLine(b.title), publisher: b.publisher, series: '', year: '', isbn: bookIsbn(b), price: h.price, pages: h.pages, paper: true, source: 'hanmoto' };
+        list = await fetchNdl({ isbn: bookIsbn(b), cnt: 20 });
+      }
       if(!list.some(i => i.price)) list = await fetchNdl({ title: oneLine(b.title), cnt: 40 });
     }catch(err){ console.warn('定価の候補を探せませんでした', err); }
     const want = foldText(b.title).str;
@@ -647,13 +688,14 @@ function openPriceSheet(bookId){
       if(!i.price || !i.paper || seen.has(k) || !(want.includes(t) || t.includes(want))) return false;
       seen.add(k); return true;
     }).slice(0, 8);
+    if(official) list = [official].concat(list);
     btn.disabled = false; btn.textContent = 'もう一度探す';
     box.innerHTML = list.length ? list.map((i, n) => '<button type="button" class="quick-action" data-cand="' + n + '" style="margin-top:10px"><span>' + yen(taxIn(i.price)) +
-      '<small>' + esc([i.title + (i.volume ? ' ' + i.volume : ''), i.publisher, i.series, i.year, '本体' + num(i.price) + '円'].filter(Boolean).join('・')) + '</small></span></button>').join('')
+      '<small>' + esc([i.title + (i.volume ? ' ' + i.volume : ''), i.publisher, i.series, i.year, '本体' + num(i.price) + '円', i.source === 'hanmoto' ? '出版社の今の定価' : ''].filter(Boolean).join('・')) + '</small></span></button>').join('')
       : '<div class="v2-empty">定価の分かる候補が見つかりませんでした。裏表紙を見て入れてください。</div>';
     box.querySelectorAll('[data-cand]').forEach(c => c.addEventListener('click', () => {
       const i = list[+c.dataset.cand];
-      apply(taxIn(i.price), { priceBase: i.price, priceSource: 'ndl', isbn: i.isbn || '', pages: i.pages || 0 });
+      apply(taxIn(i.price), { priceBase: i.price, priceSource: i.source || 'ndl', isbn: i.isbn || '', pages: i.pages || 0 });
     }));
   });
 }
@@ -675,27 +717,31 @@ function renderHome(){
     return '<div class="v2-card"><div class="home-now">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="home-now-info">' +
       '<div class="home-now-title" data-open="' + esc(b.id) + '">' + esc(oneLine(b.title)) + '</div><div class="v2-sub">' + esc(b.author) + '</div>' +
       '<div class="v2-sub" style="margin-top:8px">' + [days ? days + '日目' : '', settings.showTime && time ? '合計 ' + durationText(time) : ''].filter(Boolean).join('・') + '</div>' + progressHTML(b) + '</div></div>' +
-      '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-note="' + esc(b.id) + '">＋ メモ</button></div></div>';
+      '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-quote="' + esc(b.id) + '">＋ 引用・セリフ</button></div></div>';
   };
   const alsoRow = b => '<div class="also-row">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="t" data-open="' + esc(b.id) + '"><b>' + esc(oneLine(b.title)) + '</b>' + progressHTML(b) + '</div>' +
-    '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-note="' + esc(b.id) + '">メモ</button></div>';
+    '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-quote="' + esc(b.id) + '">引用</button></div>';
   const week = totalsFor(periodRange('week', 0));
   const todayTime = allSessions().filter(s => s.date === today).reduce((a, s) => a + s.elapsed, 0);
   const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
   el.innerHTML =
-    '<div class="v2-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '</span></div>' +
+    '<div class="v2-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '<button type="button" class="v2-gear" data-settings aria-label="設定">' + GEAR_SVG + '</button></span></div>' +
     (reading.length ? nowCard(reading[0]) + (reading.length > 1 ? '<div class="v2-card home-also">' + reading.slice(1).map(alsoRow).join('') + '</div>' : '') : '<div class="v2-card v2-empty">読書中の本はありません。<br>右下の「＋」から本を追加するか、下の本を開いて始めましょう。</div>') +
     '<div class="v2-card"><div class="stat-row">' +
       (settings.showTime ? cell('今日', todayTime ? Math.round(todayTime / 60000) + '<small>分</small>' : '0<small>分</small>', 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
       cell('今月の読了', totalsFor(periodRange('month', 0)).count + '<small>冊</small>', 'summary') +
       cell('読書貯金', '<span style="font-size:18px">' + yen(balanceNow()) + '</span>', 'bank') + '</div></div>' +
+    waitingImpressionHTML() + inboxHTML() +
     strip('ひと休み中', stays) + strip('最近読んだ本', recent) + strip('次に読みたい本', next);
 }
 $('homeBody').addEventListener('click', e => {
-  const t = e.target.closest('[data-open],[data-start],[data-note],[data-goto]');
+  if(e.target.closest('[data-settings]')){ openDataMenu(); return; }
+  if(e.target.closest('.note') && handleMemoClick(e)) return;
+  const t = e.target.closest('[data-open],[data-start],[data-quote],[data-impress],[data-goto]');
   if(!t) return;
   if(t.dataset.start) activeSession ? openReading() : startSession(t.dataset.start);
-  else if(t.dataset.note) openMemoSheet({ bookId: t.dataset.note });
+  else if(t.dataset.quote) openQuoteSheet(t.dataset.quote);
+  else if(t.dataset.impress) openDoneSheet(t.dataset.impress);
   else if(t.dataset.open) openDetail(t.dataset.open);
   else openRecord(t.dataset.goto);
 });
@@ -704,53 +750,13 @@ function openRecord(tab){ if(tab) ui.tab = tab; renderStats(); showScreen('Stats
 
 /* ---------- 記録 ---------- */
 function renderRecord(){
+  if(!['calendar', 'summary', 'bank'].includes(ui.tab)) ui.tab = 'summary';
   document.querySelectorAll('#recTabs button').forEach(b => b.classList.toggle('on', b.dataset.rec === ui.tab));
-  $('recAnalysis').hidden = ui.tab !== 'analysis';
+  $('recAnalysis').hidden = true;
   const el = $('recBody');
-  el.hidden = ui.tab === 'analysis';
   if(ui.tab === 'calendar') el.innerHTML = calendarHTML();
   else if(ui.tab === 'summary') el.innerHTML = summaryHTML();
-  else if(ui.tab === 'bank') el.innerHTML = bankHTML();
-  else if(ui.tab === 'memos') renderMemoTab(el);
-  else el.innerHTML = '';
-}
-function dayMap(month){
-  const map = {};
-  const touch = (date, b) => {
-    if(!date || date.slice(0, 7) !== month) return null;
-    const d = map[date] || (map[date] = new Map());
-    const key = b ? b.id : '';
-    if(!d.has(key)) d.set(key, { book: b, time: 0, marks: [], memos: [] });
-    return d.get(key);
-  };
-  allSessions().forEach(s => { const x = touch(s.date, s.book); if(x) x.time += s.elapsed; });
-  books.forEach(b => {
-    const s = touch(b.startDate, b); if(s) s.marks.push('読み始め');
-    if(b.status === 'done'){ const e = touch(b.endDate, b); if(e) e.marks.push('読了'); }
-  });
-  allMemos().forEach(m => { const x = touch(m.date, m.book); if(x) x.memos.push(m); });
-  return map;
-}
-function calendarHTML(){
-  const [y, m] = ui.calMonth.split('-').map(Number);
-  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
-  const map = dayMap(ui.calMonth);
-  let cells = ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div class="dow">' + d + '</div>').join('');
-  for(let i = 0; i < first.getDay(); i++) cells += '<div class="cal-day" aria-hidden="true"></div>';
-  for(let d = 1; d <= days; d++){
-    const date = ui.calMonth + '-' + String(d).padStart(2, '0');
-    const items = map[date] ? Array.from(map[date].values()) : [];
-    const withBook = items.filter(x => x.book);
-    cells += '<button type="button" class="cal-day' + (date === todayStr() ? ' today' : '') + (date === ui.calDay ? ' sel' : '') + '" data-day="' + date + '"><span class="n">' + d + '</span>' +
-      (withBook.length ? '<span class="cal-stack">' + withBook.slice(0, 3).map(x => coverHTML(x.book)).join('') + (withBook.length > 1 ? '<em>' + withBook.length + '</em>' : '') + '</span>' : (items.length ? '<span>✎</span>' : '')) + '</button>';
-  }
-  const sel = ui.calDay.slice(0, 7) === ui.calMonth && map[ui.calDay] ? Array.from(map[ui.calDay].values()) : [];
-  const dayHTML = sel.map(x => '<div class="day-item" ' + (x.book ? 'data-open="' + esc(x.book.id) + '"' : '') + '>' + coverHTML(x.book) + '<div style="min-width:0"><div class="t">' + esc(x.book ? oneLine(x.book.title) : '本は未設定のメモ') + '</div>' +
-    '<div class="v2-sub">' + [settings.showTime && x.time ? durationText(x.time) + '読んだ' : '', x.marks.join('・'), x.memos.length ? 'メモ' + x.memos.length : ''].filter(Boolean).join('・') + '</div>' +
-    x.memos.slice(0, 3).map(n => '<div class="m">' + esc(n.text) + '</div>').join('') + '</div></div>').join('');
-  return '<div class="v2-nav"><button type="button" data-cal="-1" aria-label="前の月">‹</button><b>' + y + '年' + m + '月</b><button type="button" data-cal="1" aria-label="次の月"' + (ui.calMonth >= todayStr().slice(0, 7) ? ' disabled' : '') + '>›</button></div>' +
-    '<div class="cal">' + cells + '</div>' +
-    (ui.calDay.slice(0, 7) === ui.calMonth ? '<div class="v2-sec"><h2>' + mdText(ui.calDay) + ' の記録</h2></div>' + (dayHTML ? '<div class="v2-card">' + dayHTML + '</div>' : '<div class="v2-empty">この日の記録はありません</div>') : '');
+  else el.innerHTML = bankHTML();
 }
 function genreRows(list, valueOf, textOf){
   const map = new Map();
@@ -792,11 +798,17 @@ function summaryHTML(){
   const max = Math.max(1, ...months.map(x => x.t[tr[0]]));
   const bars = months.map((x, i) => '<div class="col' + (i === 5 ? ' cur' : '') + '"><b>' + (x.t[tr[0]] ? tr[3](x.t[tr[0]]) : '') + '</b><i style="height:' + Math.round(x.t[tr[0]] / max * 90) + 'px"></i><span>' + x.label + '</span></div>').join('');
   const genres = genreRows(t.done, () => 1, v => v + '冊');
+  // 分析の中身も、同じ期間でここに続けて出す
+  statsRange = ui.period === 'all' ? 'total' : 'year';
+  statsYear = Number((range.from || todayStr()).slice(0, 4));
   return '<div class="v2-seg">' + [['week', '週'], ['month', '月'], ['year', '年'], ['all', '全体']].map(p => '<button type="button" data-period="' + p[0] + '" class="' + (ui.period === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>' +
     (ui.period === 'all' ? '' : '<div class="v2-nav"><button type="button" data-step="-1" aria-label="前へ">‹</button><b>' + range.label + '</b><button type="button" data-step="1" aria-label="次へ"' + (ui.periodOffset >= 0 ? ' disabled' : '') + '>›</button></div>') +
     '<div class="v2-card"><div class="stat-row">' + cells.join('') + '</div>' + (prev ? '<div class="v2-sub" style="text-align:center;margin-top:6px">増減は' + range.prev + '</div>' : '') + '</div>' +
+    paceHTML() + emotionHTML(range) +
     '<div class="v2-sec"><h2>直近6か月</h2></div><div class="v2-card"><div class="v2-seg">' + trends.map(x => '<button type="button" data-trend="' + x[0] + '" class="' + (tr[0] === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div><div class="bars">' + bars + '</div></div>' +
     (genres ? '<div class="v2-sec"><h2>ジャンル</h2></div><div class="v2-card">' + genres + '</div>' : '') +
+    buildGenreCard(t.done) + buildGenreRatingCard(t.done) + authorHTML(t.done) + buildPaceCard(t.done) +
+    '<div class="v2-sec"><h2>残した言葉</h2></div>' + buildWordsCard(t.done) + buildRecallCard() + buildShelfStatusRow() +
     '<div class="v2-sec"><h2>積み上がった本</h2><span class="v2-sub">' + t.count + '冊</span></div><div class="v2-card">' + stackHTML(t.done) + '</div>';
 }
 function bankHTML(){
@@ -813,38 +825,14 @@ function bankHTML(){
     return head + '<tr><td class="dt num">' + mdText(r.date) + '</td><td class="nm" data-open="' + esc(r.book.id) + '">' + esc(oneLine(r.book.title)) + '</td><td class="amt num">+' + num(r.amount) + '</td><td class="bl num">' + num(r.balance) + '</td></tr>';
   }).join('');
   const genres = genreRows(rows.map(r => r.book), b => plusOf(b).price, yen);
-  return '<div class="bank" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書貯金口座</span><span>' + rows.length + '冊</span></div><div class="bal">' + num(total) + '<small>円</small></div>' +
+  return '<div class="bank" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書貯金通帳</span><span>' + rows.length + '冊</span></div><div class="bal">' + num(total) + '<small>円</small></div>' +
     '<div class="k" style="justify-content:flex-start;gap:16px;margin-top:6px"><span>今月 +' + num(month) + '</span><span>今年 +' + num(year) + '</span></div>' + frogSVG() + '</div>' +
     (missing.length ? '<details class="v2-card"' + (rows.length ? '' : ' open') + '><summary style="cursor:pointer;font-size:13.5px;font-weight:700">定価が未登録の本　' + missing.length + '冊</summary><div class="v2-sub" style="margin:8px 0">金額が分からない本は積まれません（推測はしません）。</div>' +
       missing.map(b => '<div class="price-row"><span class="t">' + esc(oneLine(b.title)) + '</span><button type="button" class="v2-btn small" data-price="' + esc(b.id) + '">定価を入れる</button></div>').join('') + '</details>' : '') +
-    (rows.length ? '<div class="v2-card"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">お預け</th><th class="bl">残高</th></tr>' + trs + '</table>' +
+    (rows.length ? '<div class="v2-card passbook"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">お預け入れ</th><th class="bl">残高</th></tr>' + trs + '</table>' +
       (rows.length > shown.length ? '<button type="button" class="v2-link" data-bank-more style="width:100%">もっと見る</button>' : '') + '</div>' : '<div class="v2-empty">読了した本に定価が入ると、通帳に1行ずつ増えていきます。</div>') +
     (genres ? '<div class="v2-sec"><h2>ジャンル別の読書資産</h2></div><div class="v2-card">' + genres + '</div>' : '') +
     '<div class="v2-sub" style="text-align:center;margin-top:12px">定価の合計を数えるもので、お金が貯まるわけではありません。</div>';
-}
-function renderMemoTab(el){
-  if(!el.querySelector('#memoSearch')){
-    el.innerHTML = '<input class="v2-input" id="memoSearch" placeholder="メモを探す" autocomplete="off" style="margin-bottom:10px"><div class="v2-chips scroll" id="memoFilterRow"></div><div id="memoListV2"></div>';
-    el.querySelector('#memoSearch').value = ui.memoQuery;
-    el.querySelector('#memoSearch').addEventListener('input', e => { ui.memoQuery = e.target.value; ui.memoShow = 40; renderMemoTab(el); });
-  }
-  const filters = [['all', 'すべて'], ['fav', '★ お気に入り'], ['imp', '重要'], ['act', '実践'], ['nobook', '本が未設定']].concat(NOTE_TYPES.filter(t => t[0] !== 'try').map(t => ['t:' + t[0], t[1]]));
-  el.querySelector('#memoFilterRow').innerHTML = filters.map(f => '<button type="button" class="v2-chip' + (ui.memoFilter === f[0] ? ' on' : '') + '" data-mf="' + f[0] + '">' + f[1] + '</button>').join('');
-  const terms = ui.memoQuery.trim() ? preparePhraseQuery(ui.memoQuery).terms.map(f => f.str) : [];
-  const f = ui.memoFilter;
-  const list = allMemos().filter(m => {
-    if(f === 'fav' && !m.fav) return false;
-    if(f === 'imp' && !m.imp) return false;
-    if(f === 'act' && !m.act) return false;
-    if(f === 'nobook' && m.book) return false;
-    if(f.startsWith('t:') && m.typeKey !== f.slice(2)) return false;
-    if(!terms.length) return true;
-    const hay = foldText([m.text, (m.tags || []).join(' '), m.book ? m.book.title + ' ' + m.book.author : ''].join(' ')).str;
-    return terms.every(t => hay.includes(t));
-  });
-  el.querySelector('#memoListV2').innerHTML = '<div class="v2-sub" style="margin:0 2px 8px">' + list.length + '件</div>' +
-    (list.length ? list.slice(0, ui.memoShow).map(m => noteCardHTML(m)).join('') : '<div class="v2-empty">当てはまるメモはありません</div>') +
-    (list.length > ui.memoShow ? '<button type="button" class="v2-link" data-memo-more style="width:100%">もっと見る</button>' : '');
 }
 $('recTabs').addEventListener('click', e => {
   const t = e.target.closest('[data-rec]');
@@ -854,20 +842,21 @@ $('recTabs').addEventListener('click', e => {
   renderStats();
 });
 $('recBody').addEventListener('click', e => {
-  if(handleMemoClick(e)) return;
-  const t = e.target.closest('[data-cal],[data-day],[data-open],[data-period],[data-step],[data-trend],[data-price],[data-bank-more],[data-mf],[data-memo-more]');
+  if(e.target.closest('#genreBulkBtn')){ runGenreBulk(); return; }
+  if(e.target.closest('#recallAgainBtn')){ const keep = $('screenStats').scrollTop; renderRecord(); $('screenStats').scrollTop = keep; return; }
+  const t = e.target.closest('[data-cal],[data-day],[data-open],[data-open-book],[data-period],[data-step],[data-trend],[data-price],[data-bank-more],[data-author],[data-genre-major]');
   if(!t) return;
   const d = t.dataset;
-  if(d.open){ openDetail(d.open); return; }
+  if(d.open || d.openBook){ openDetail(d.open || d.openBook); return; }
   if(d.price){ openPriceSheet(d.price); return; }
+  if(d.author){ showAuthor(d.author); return; }
+  if(d.genreMajor) statsGenreMajor = d.genreMajor;
   if(d.cal){ const [y, m] = ui.calMonth.split('-').map(Number); ui.calMonth = toDateStr(new Date(y, m - 1 + Number(d.cal), 1)).slice(0, 7); ui.calDay = ui.calMonth === todayStr().slice(0, 7) ? todayStr() : ''; }
   if(d.day) ui.calDay = d.day;
   if(d.period){ ui.period = d.period; ui.periodOffset = 0; }
   if(d.step) ui.periodOffset = Math.min(0, ui.periodOffset + Number(d.step));
   if(d.trend) ui.trend = d.trend;
   if(t.hasAttribute('data-bank-more')) ui.bankShow += 100;
-  if(d.mf){ ui.memoFilter = d.mf; ui.memoShow = 40; }
-  if(t.hasAttribute('data-memo-more')) ui.memoShow += 60;
   renderRecord();
 });
 
@@ -878,29 +867,27 @@ function v2DetailTop(b){
   const time = sessions.reduce((s, x) => s + x.elapsed, 0);
   const line = (k, key, value, empty) => '<div class="d-line"><span>' + k + '</span><button type="button" class="val' + (value ? '' : ' unset') + '" data-d="' + key + '">' + (value || empty) + '</button></div>';
   let html = '<div class="info-card d-stats"><div class="v2-row" style="margin-bottom:12px"><button type="button" class="v2-btn fill" data-d="read" style="flex:1">' + (activeSession && activeSession.bookId === b.id ? '読書中を開く' : '読書を始める') + '</button>' +
-    '<button type="button" class="v2-btn" data-d="memo" style="flex:1">＋ メモ</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>';
+    '<button type="button" class="v2-btn" data-d="quote" style="flex:1">＋ 引用</button><button type="button" class="v2-btn quiet" data-d="memo">メモ</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>' +
+    (b.status === 'done' && !(b.impressions || []).some(x => x && x.text) ? '<button type="button" class="v2-btn fill" data-d="impress" style="width:100%;margin-bottom:12px">感想を書く</button>' : '');
   if(settings.showPages){
-    html += progressHTML(b) + line('ページ', 'pages', p.currentPage || p.totalPages ? esc((p.currentPage ? p.currentPage + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');
+    const cur = b.status === 'done' ? 0 : currentPageOf(b);
+    html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');
   }
   if(settings.showTime && time) html += '<div class="d-line"><span>読書時間</span><b>' + durationText(time) + '（' + sessions.length + '回）</b></div>';
-  html += line('定価', 'price', p.price ? yen(p.price) + (b.status === 'done' ? '<span class="v2-sub">　貯金済み</span>' : '') : '', '登録する') +
+  html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '貯金済み' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する') +
     line('フォルダ', 'folders', esc((p.folders || []).join('・')), '入れる') +
     line('タグ', 'tags', esc((p.tags || []).map(t => '#' + t).join(' ')), '付ける');
   if(settings.showTime && sessions.length) html += '<details class="sessions"><summary>読書の履歴</summary>' + sessions.map(s =>
     '<div><span>' + esc(dateOfMs(s.start).replace(/-/g, '.')) + '・' + durationText(s.elapsed) + (s.endPage ? '・p.' + s.endPage + 'まで' : '') + '</span><button type="button" class="v2-link" data-del-session="' + esc(s.id) + '">削除</button></div>').join('') + '</details>';
-  html += '</div>';
+  html += '</div>' + seriesDetailHTML(b);
   const notes = (p.notes || []).slice().sort((a, c) => c.createdAt - a.createdAt);
   if(notes.length){
     html += '<div class="v2-sec" style="margin-top:4px"><h2>メモ ' + notes.length + '</h2></div><div id="detailNotes">' + notes.map(n =>
-      noteCardHTML({ kind: 'note', id: n.id, book: b, type: noteTypeLabel(n.type), text: n.body, date: dateOfMs(n.createdAt), fav: !!n.favorite, imp: !!n.important, act: !!n.actionable || n.type === 'try', tags: n.tags, page: n.page }, true)).join('') + '</div>';
+      noteCardHTML({ kind: 'note', id: n.id, book: b, type: noteTypeLabel(n.type), text: n.body, date: dateOfMs(n.createdAt), imp: !!n.important, act: !!n.actionable || n.type === 'try', tags: n.tags, page: n.page }, true)).join('') + '</div>';
   }
   return html;
 }
 function v2SyncDetailChrome(b){
-  const fav = $('detailFavBtn');
-  const on = !!plusOf(b).favorite;
-  fav.classList.toggle('on', on);
-  fav.textContent = on ? '★' : '☆';
   $('detailStatusChip').textContent = statusLabelMap[b.status];
 }
 function openTextSheet(title, fields, onSave){
@@ -939,11 +926,15 @@ $('detailBody').addEventListener('click', e => {
     updateBook(b.id, p => { p.sessions = p.sessions.filter(s => s.id !== del.dataset.delSession); });
     refreshActive(); return;
   }
+  const sib = e.target.closest('[data-sibling]');
+  if(sib){ openDetail(sib.dataset.sibling); return; }
   const t = e.target.closest('[data-d]');
   if(!t) return;
   const act = t.dataset.d;
   if(act === 'read') activeSession ? openReading() : startSession(b.id);
   else if(act === 'memo') openMemoSheet({ bookId: b.id });
+  else if(act === 'quote') openQuoteSheet(b.id);
+  else if(act === 'impress') openDoneSheet(b.id);
   else if(act === 'done'){ markDone(b.id); refreshActive(); }
   else if(act === 'price') openPriceSheet(b.id);
   else if(act === 'folders') openChoiceSheet([b.id], 'folders', 'フォルダに入れる');
@@ -952,29 +943,26 @@ $('detailBody').addEventListener('click', e => {
     p.currentPage = parseInt(v[0], 10) || null; p.totalPages = parseInt(v[1], 10) || null;
   }));
 });
-$('detailFavBtn').addEventListener('click', () => {
-  const b = updateBook(currentDetailId, p => { p.favorite = !p.favorite; });
-  if(b) v2SyncDetailChrome(b);
-});
-
 /* ---------- 本棚：フォルダ・お気に入り・絞り込み ---------- */
 function v2ShelfFilter(b){
   const p = plusOf(b);
-  if(shelfFolder === '★' && !p.favorite) return false;
-  if(shelfFolder && shelfFolder !== '★' && !(p.folders || []).includes(shelfFolder)) return false;
-  if(shelfRating && (b.rating || 0) < shelfRating) return false;
+  if(shelfFolder && !(p.folders || []).includes(shelfFolder)) return false;
+  if(shelfAuthor && !authorsOf(b).includes(shelfAuthor)) return false;
+  if(shelfRating && ratingOf(b) < shelfRating) return false;
   if(shelfYear && !(b.status === 'done' && (b.endDate || '').startsWith(shelfYear))) return false;
   if(shelfTag && !(p.tags || []).includes(shelfTag)) return false;
   return true;
 }
-const v2ShelfNarrowed = () => !!(shelfFolder || shelfRating || shelfYear || shelfTag);
+const v2ShelfNarrowed = () => !!(shelfFolder || shelfAuthor || shelfRating || shelfYear || shelfTag);
 function v2RenderShelfTabs(){
   const folders = allValues('folders');
-  if(shelfFolder && shelfFolder !== '★' && !folders.includes(shelfFolder)) shelfFolder = null;
+  if(shelfFolder && !folders.includes(shelfFolder)) shelfFolder = null;
+  renderShelfBank();
   const extra = !!(shelfRating || shelfYear || shelfTag);
-  $('shelfTabs').innerHTML = [[null, 'すべて'], ['★', '★ お気に入り']].concat(folders.map(f => [f, f])).map(f =>
+  $('shelfTabs').innerHTML = [[null, 'すべて']].concat(folders.map(f => [f, f])).map(f =>
     '<button type="button" data-folder="' + esc(f[0] || '') + '" class="' + (shelfFolder === f[0] ? 'on' : '') + '">' + esc(f[1]) + '</button>').join('') +
-    '<button type="button" data-more class="' + (extra ? 'on' : '') + '">絞り込み' + (shelfMore ? ' ▴' : ' ▾') + '</button>';
+    '<button type="button" data-more class="' + (extra ? 'on' : '') + '">絞り込み' + (shelfMore ? ' ▴' : ' ▾') + '</button>' +
+    (shelfAuthor ? '<button type="button" data-author-off class="on">著者：' + esc(shelfAuthor) + ' ×</button>' : '');
   const more = $('shelfMoreBox');
   more.hidden = !shelfMore;
   if(!shelfMore) return;
@@ -989,6 +977,7 @@ $('shelfTabs').addEventListener('click', e => {
   const t = e.target.closest('button');
   if(!t) return;
   if(t.hasAttribute('data-more')) shelfMore = !shelfMore;
+  else if(t.hasAttribute('data-author-off')) shelfAuthor = '';
   else shelfFolder = t.dataset.folder || null;
   renderList();
 });
@@ -1016,9 +1005,12 @@ function v2OnScreen(name){
   if(name === 'Auth') ui.readingOpen = false, renderReading();
   renderMini();
 }
+let wasSelecting = false;   // 選択中は束ねた本もばらして出す
 function v2OnSelectMode(on){
   document.querySelector('.phone').classList.toggle('selecting', on);
   $('selectFolderBtn').disabled = !selectedBookIds.size;
+  $('selectSeriesBtn').disabled = !selectedBookIds.size;
+  if(wasSelecting !== on){ wasSelecting = on; if(document.getElementById('screenList').classList.contains('active')) renderList(); }
   renderMini();
 }
 function v2OnReady(){ setTimeout(autoFillBookInfo, 3000); }

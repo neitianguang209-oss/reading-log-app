@@ -1,0 +1,113 @@
+/* v3（2026-11-27）：テーマの色・明朝と数字・期間バー・束ねた本・通帳 */
+
+/* ---------- 書体：書名と引用は明朝、操作と数字は読みやすいゴシック・等幅 ---------- */
+:root{
+  --sans:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif;
+  --serif:"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --latin:var(--sans);
+  --num:ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --e1:#6DBE8C; --e2:#C9A45B; --e3:#E59A8B; --e4:#7FA7D9; --e5:#B692D1; --e6:#9AA09A;
+}
+.section-label .txt, .toolbar-brand .brand-ja, .topbar h1, .ic-label, .sk-label{ font-family:var(--sans); }
+.book-title, .detail-title, .home-now-title, .home-book span, .also-row .t b, .day-item .t, .reading-overlay h2,
+.memo-quote, .recall-quote, .quote-input, .ledger .nm, .serif, #titleInput, .stack button{ font-family:var(--serif); }
+.note-body{ font-family:var(--serif); }
+.stat-num, .stat-row .v, .bank .bal, .hbar .val, .goal-count, .sl-main{ font-family:var(--sans); font-variant-numeric:tabular-nums lining-nums; }
+.num, .ledger .num, .bank .bal, .shelf-pass b{ font-family:var(--num); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.02em; }
+
+/* ---------- テーマの色（設定で選ぶ。緑が最初の色） ---------- */
+:root[data-color="graphite"]{ --accent:#AEB8C2; --accent-deep:#D3DAE1; --accent-tint:rgba(174,184,194,.15); --accent-line:rgba(174,184,194,.40); --money:#AEB8C2; }
+:root[data-color="indigo"]{ --accent:#8FA6EA; --accent-deep:#BCCAF5; --accent-tint:rgba(143,166,234,.15); --accent-line:rgba(143,166,234,.42); --money:#8FA6EA; }
+:root[data-color="terra"]{ --accent:#E59380; --accent-deep:#F3BCAE; --accent-tint:rgba(229,147,128,.15); --accent-line:rgba(229,147,128,.42); --money:#E59380; }
+:root[data-color="ochre"]{ --accent:#D7B263; --accent-deep:#EBD39C; --accent-tint:rgba(215,178,99,.15); --accent-line:rgba(215,178,99,.42); --money:#D7B263; }
+:root[data-color="plum"]{ --accent:#C29AD0; --accent-deep:#DEC3E7; --accent-tint:rgba(194,154,208,.15); --accent-line:rgba(194,154,208,.42); --money:#C29AD0; }
+:root[data-theme="light"][data-color="graphite"]{ --accent:#47525C; --accent-deep:#2C343B; --accent-tint:rgba(71,82,92,.10); --accent-line:rgba(71,82,92,.35); --money:#47525C; }
+:root[data-theme="light"][data-color="indigo"]{ --accent:#3D54A0; --accent-deep:#2A3B76; --accent-tint:rgba(61,84,160,.10); --accent-line:rgba(61,84,160,.35); --money:#3D54A0; }
+:root[data-theme="light"][data-color="terra"]{ --accent:#A44A39; --accent-deep:#793427; --accent-tint:rgba(164,74,57,.10); --accent-line:rgba(164,74,57,.35); --money:#A44A39; }
+:root[data-theme="light"][data-color="ochre"]{ --accent:#80621C; --accent-deep:#5E4712; --accent-tint:rgba(128,98,28,.11); --accent-line:rgba(128,98,28,.35); --money:#80621C; }
+:root[data-theme="light"][data-color="plum"]{ --accent:#744386; --accent-deep:#542F62; --accent-tint:rgba(116,67,134,.10); --accent-line:rgba(116,67,134,.35); --money:#744386; }
+.shelf-progress i{ background:var(--accent); }
+
+/* ---------- 通帳：細い罫線と点線の切り取り線 ---------- */
+.bank{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#1F4D37,#4E9A73); }
+.bank[data-color="graphite"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#16181A,#4A525C); }
+.bank[data-color="indigo"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#1F2A55,#4C63A6); }
+.bank[data-color="terra"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#6E2F24,#B8604C); }
+.bank[data-color="ochre"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#6B4E17,#B48A38); }
+.bank[data-color="plum"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#442650,#8B5A99); }
+.bank .frog{ width:84px; right:8px; bottom:-8px; }
+.passbook{ border-top:4px solid var(--accent); background-image:repeating-linear-gradient(0deg,transparent 0 27px,var(--accent-tint) 27px 28px); }
+.ledger td{ border-top:1px dashed var(--accent-line); }
+.ledger .amt{ width:74px; } .ledger .bl{ width:72px; }
+button.shelf-pass{ display:flex; align-items:center; gap:14px; width:calc(100% - var(--side) * 2); margin:2px var(--side) 12px; padding:12px 16px; border:none; text-align:left; cursor:pointer; font:inherit; border-radius:14px; }
+.shelf-pass span{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.shelf-pass span + span{ border-left:1px dashed rgba(255,255,255,.45); padding-left:14px; }
+.shelf-pass small{ font-size:10.5px; opacity:.85; white-space:nowrap; }
+.shelf-pass b{ font-size:20px; font-weight:700; white-space:nowrap; }
+.shelf-pass i{ font-style:normal; font-size:11px; margin-left:2px; font-family:var(--sans); }
+.shelf-pass em{ font-style:normal; font-size:11px; opacity:.85; white-space:nowrap; }
+.shelf-board{ background:var(--accent-line); }
+
+/* ---------- 本棚：束ねた本 ---------- */
+.series-stack{ position:relative; width:100%; display:flex; align-items:flex-end; justify-content:center; }
+.series-stack .book-cover{ position:relative; z-index:3; width:88%; margin-right:12%; }
+.series-back{ position:absolute; bottom:0; width:80%; height:94%; overflow:hidden; border-radius:2px 4px 4px 2px; box-shadow:var(--shadow-book); filter:brightness(.7); background:var(--surface-alt); }
+.series-back img{ width:100%; height:100%; object-fit:cover; display:block; }
+.series-back.b1{ right:5%; z-index:2; }
+.series-back.b2{ right:0; z-index:1; height:88%; }
+.home-book.here span{ color:var(--accent); font-weight:700; }
+
+/* ---------- カレンダー：期間バー ---------- */
+.cal2{ margin:0 -8px; border-top:1px solid var(--line); }
+.cal-dow{ display:grid; grid-template-columns:repeat(7,1fr); }
+.cal-dow div{ font-size:11px; color:var(--ink-faint); text-align:center; padding:6px 0; border-bottom:1px solid var(--line); }
+.cal-week{ position:relative; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border-bottom:1px solid var(--line); }
+.cal-cell{ border:none; background:none; padding:3px 0 0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; font:inherit; font-size:11px; color:var(--ink-soft); cursor:pointer; position:relative; }
+.cal-cell.sel{ background:var(--accent-tint); }
+.cal-cell.today .n{ background:var(--accent); color:var(--paper); border-radius:var(--pill); padding:0 6px; font-weight:700; }
+.cal-cell em{ position:absolute; bottom:1px; font-style:normal; font-size:9px; color:var(--ink-faint); }
+.cal-bar{ position:absolute; height:18px; pointer-events:none; }
+.cal-bar span{ display:flex; align-items:center; gap:3px; height:100%; overflow:hidden; white-space:nowrap; font-size:10px; font-weight:600; color:#fff; padding:0 4px; filter:saturate(1.15) brightness(1.08); }
+.cal-bar img{ height:16px; width:11px; object-fit:cover; border-radius:1px; flex:0 0 auto; }
+.cal-bar.head{ padding-left:2px; } .cal-bar.head span{ border-radius:9px 0 0 9px; padding-left:3px; }
+.cal-bar.tail{ padding-right:2px; } .cal-bar.tail span{ border-radius:0 9px 9px 0; }
+.cal-bar.head.tail span{ border-radius:9px; }
+.cal-bar.open span{ -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent); }
+
+/* ---------- まとめ ---------- */
+.emo-head{ font-size:14.5px; font-weight:700; margin-bottom:6px; }
+.emo-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+.emo-line{ display:grid; grid-template-columns:34px 1fr 74px; gap:10px; align-items:center; font-size:12px; padding:6px 0; }
+.emo-line.book{ grid-template-columns:110px 1fr 64px; cursor:pointer; }
+.emo-line .l{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.emo-line .v{ text-align:right; color:var(--ink-soft); white-space:nowrap; }
+.emo-bar{ display:flex; height:10px; border-radius:var(--pill); overflow:hidden; background:var(--surface-alt); }
+.emo-bar i{ display:block; height:100%; }
+.author-row{ display:flex; justify-content:space-between; width:100%; border:none; border-top:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:13.5px; padding:11px 0; cursor:pointer; text-align:left; }
+.author-row:first-child{ border-top:none; }
+.author-row b{ color:var(--accent); font-weight:600; }
+.author-link{ border:none; background:none; padding:2px 0; font:inherit; color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--accent-line); }
+#recBody .stat-card{ margin-top:12px; }
+
+/* ---------- 設定への出入り ---------- */
+.v2-gear{ border:none; background:none; color:var(--ink-soft); padding:4px 0 4px 12px; vertical-align:middle; cursor:pointer; }
+.v2-gear svg{ width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; display:block; }
+.v2-head span{ display:flex; align-items:center; }
+.v2-back{ border:none; background:none; color:var(--ink); font-size:30px; line-height:1; padding:0 14px 4px 0; cursor:pointer; }
+#screenSettings .v2-head{ justify-content:flex-start; align-items:center; }
+
+/* ---------- 入力：タップで選ぶ候補・畳む欄 ---------- */
+.pick-row{ display:flex; gap:7px; flex-wrap:wrap; margin-top:8px; }
+.pick-row:empty{ display:none; }
+.pick-row .v2-chip{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#memoBookPicks .v2-chip, #quoteBookPicks .v2-chip{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#memoBookPicks:empty{ display:none; }
+.two-col{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.two-col input{ width:100%; font-family:var(--num); }
+details.fold{ margin-top:8px; }
+details.fold > summary{ list-style:none; cursor:pointer; font-size:14px; font-weight:600; color:var(--ink-soft); padding:8px 0; display:flex; align-items:center; gap:8px; }
+details.fold > summary::-webkit-details-marker{ display:none; }
+details.fold > summary::before{ content:'＋'; color:var(--accent); font-weight:700; }
+details.fold[open] > summary::before{ content:'−'; }
+.quote-input{ min-height:130px; line-height:1.85; resize:vertical; font-size:17px; margin-top:4px; }
+.select-bar-buttons .save-btn{ font-size:13.5px; }
