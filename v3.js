@@ -19,7 +19,7 @@ function authorLinksHTML(author){
 }
 function showAuthor(name){
   shelfAuthor = name;
-  shelfFolder = null; statusFilter = null; majorFilter = null; minorFilter = null;
+  shelfFolder = null; statusFilter = null; setPick(NO_PICK);
   searchQuery = '';
   $('searchInput').value = '';
   goToList();

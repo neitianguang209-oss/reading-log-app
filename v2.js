@@ -27,7 +27,7 @@ const ui = {
 };
 let shelfFolder = null;      // null=すべて / フォルダ名
 let shelfAuthor = '';        // 著者名でたどる
-let shelfMore = false;
+let filterOpen = '';   // 絞り込みの画面で開いている項目
 let shelfRating = 0, shelfYear = '', shelfTag = '';
 
 function readJSON(key, fallback){
@@ -242,6 +242,7 @@ function handleMemoClick(e){
 const sheet = $('v2Sheet');
 function openSheet(title, html){
   $('v2SheetTitle').textContent = title;
+  $('v2SheetBody').onclick = $('v2SheetBody').oninput = null;
   $('v2SheetBody').innerHTML = html;
   sheet.classList.add('show');
   return $('v2SheetBody');
@@ -965,40 +966,120 @@ function v2ShelfFilter(b){
   return true;
 }
 const v2ShelfNarrowed = () => !!(shelfFolder || shelfAuthor || shelfRating || shelfYear || shelfTag);
+const RATING_STEPS = [[5, '★5'], [4.5, '★4.5以上'], [4, '★4以上'], [3.5, '★3.5以上'], [3, '★3以上']];
+const labelIn = (list, value) => (list.find(o => o[0] === value) || ['', ''])[1];
+// 絞り込みの画面で選ぶ条件
+const currentPick = () => ({ major: majorFilter, minor: minorFilter, format: formatFilter, style: styleFilter, rating: shelfRating, year: shelfYear, tag: shelfTag });
+function setPick(f){
+  majorFilter = f.major; minorFilter = f.minor; formatFilter = f.format; styleFilter = f.style;
+  shelfRating = f.rating; shelfYear = f.year; shelfTag = f.tag;
+}
+const NO_PICK = { major: null, minor: null, format: null, style: null, rating: 0, year: '', tag: '' };
+const matchesPick = (b, f) => (!f.major || b.majorCategory === f.major) &&
+  (!f.minor || (b.minorCategories || []).includes(f.minor)) &&
+  (!f.format || b.format === f.format) && (!f.style || b.style === f.style) &&
+  (!f.rating || ratingOf(b) >= f.rating) &&
+  (!f.year || (b.status === 'done' && (b.endDate || '').startsWith(f.year))) &&
+  (!f.tag || (plusOf(b).tags || []).includes(f.tag));
+// いま選んでいる条件の名前（外すときに変える中身と組にする）
+function pickedList(){
+  const major = majorFilter ? findMajor(majorFilter) : null;
+  const out = [];
+  if(major) out.push([major.label, { major: null, minor: null, format: null, style: null }]);
+  if(minorFilter) out.push([((findMinor(majorFilter, minorFilter) || {}).label) || '小分類', { minor: null }]);
+  if(formatFilter) out.push([labelIn(FORMATS, formatFilter), { format: null }]);
+  if(styleFilter) out.push([labelIn(STYLES, styleFilter), { style: null }]);
+  if(shelfRating) out.push([labelIn(RATING_STEPS, shelfRating), { rating: 0 }]);
+  if(shelfYear) out.push([shelfYear + '年に読了', { year: '' }]);
+  if(shelfTag) out.push(['#' + shelfTag, { tag: '' }]);
+  return out;
+}
 function v2RenderShelfTabs(){
   const folders = allValues('folders');
   if(shelfFolder && !folders.includes(shelfFolder)) shelfFolder = null;
   renderShelfBank();
-  const extra = !!(shelfRating || shelfYear || shelfTag);
+  const picked = pickedList();
   $('shelfTabs').innerHTML = [[null, 'すべて']].concat(folders.map(f => [f, f])).map(f =>
     '<button type="button" data-folder="' + esc(f[0] || '') + '" class="' + (shelfFolder === f[0] ? 'on' : '') + '">' + esc(f[1]) + '</button>').join('') +
-    '<button type="button" data-more class="' + (extra ? 'on' : '') + '">絞り込み' + (shelfMore ? ' ▴' : ' ▾') + '</button>' +
+    '<button type="button" data-more class="' + (picked.length ? 'on' : '') + '">絞り込み' + (picked.length ? ' ' + picked.length : '') + ' ▾</button>' +
     (shelfAuthor ? '<button type="button" data-author-off class="on">著者：' + esc(shelfAuthor) + ' ×</button>' : '');
-  const more = $('shelfMoreBox');
-  more.hidden = !shelfMore;
-  if(!shelfMore) return;
+  const box = $('shelfMoreBox');
+  box.hidden = !picked.length;
+  box.innerHTML = picked.length ? '<div class="v2-chips">' + picked.map((p, i) => '<button type="button" class="v2-chip on" data-drop="' + i + '">' + esc(p[0]) + ' ×</button>').join('') +
+    '<button type="button" class="v2-chip" data-clear>すべて解除</button></div>' : '';
+}
+// 絞り込みの画面：項目を押すと選択肢が開く。ジャンルは選ぶと、その中の小分類・判型・書き方が続けて出る
+function renderFilterSheet(){
+  const terms = searchQuery.trim() ? preparePhraseQuery(searchQuery).terms.map(f => f.str) : null;
+  const base = books.filter(b => (!statusFilter || b.status === statusFilter) &&
+    (!shelfFolder || (plusOf(b).folders || []).includes(shelfFolder)) &&
+    (!shelfAuthor || authorsOf(b).includes(shelfAuthor)) && (!terms || searchHit(b, terms).hit));
+  const now = currentPick();
+  const count = change => { const f = Object.assign({}, now, change); return base.filter(b => matchesPick(b, f)).length; };
+  // 1冊も当たらない選択肢は出さない（選んでいるものは残す）
+  const chips = (key, options, extra) => {
+    const html = options.map(o => {
+      const on = now[key] === o[0];
+      const n = count(Object.assign({ [key]: o[0] }, extra));
+      return n || on ? '<button type="button" class="v2-chip' + (on ? ' on' : '') + '" data-key="' + key + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '<span class="n">' + n + '</span></button>' : '';
+    }).join('');
+    return html ? '<div class="v2-chips">' + html + '</div>' : '';
+  };
+  const group = (label, html) => html ? '<label class="v2-label">' + label + '</label>' + html : '';
+  const section = (id, title, picked, html) => {
+    if(!html) return '';
+    const open = filterOpen === id;
+    return '<div class="filter-sec' + (open ? ' open' : '') + '"><button type="button" class="filter-head" data-sec="' + id + '" aria-expanded="' + open + '"><b>' + title + '</b><span>' + esc(picked.filter(Boolean).join('・')) + '</span><i>' + (open ? '▴' : '▾') + '</i></button>' +
+      (open ? '<div class="filter-body">' + html + '</div>' : '') + '</div>';
+  };
+  const major = now.major ? findMajor(now.major) : null;
+  const genre = chips('major', categories.map(c => [c.id, c.label]), { minor: null, format: null, style: null }) +
+    (major ? '<div class="filter-sub">' + group('小分類', chips('minor', major.minors.map(m => [m.id, m.label]))) +
+      group('判型', chips('format', FORMATS)) + group('書き方', chips('style', STYLES)) + '</div>' : '');
   const years = Array.from(new Set(doneList().map(b => (b.endDate || '').slice(0, 4)).filter(Boolean))).sort().reverse();
-  const tags = allValues('tags');
-  const chips = (kind, cur, list) => '<div class="v2-chips">' + list.map(o => '<button type="button" class="v2-chip' + (String(cur) === String(o[0]) ? ' on' : '') + '" data-' + kind + '="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
-  more.innerHTML = '<label class="v2-label">評価</label>' + chips('rating', shelfRating, [[3, '★3以上'], [4, '★4以上'], [5, '★5']]) +
-    (years.length ? '<label class="v2-label">読了した年</label>' + chips('year', shelfYear, years.map(y => [y, y + '年'])) : '') +
-    (tags.length ? '<label class="v2-label">タグ</label>' + chips('tag', shelfTag, tags.map(t => [t, '#' + t])) : '');
+  const shown = base.filter(b => matchesPick(b, now)).length;
+  const el = openSheet('絞り込み',
+    section('genre', 'ジャンル', pickedList().filter(p => !('rating' in p[1] || 'year' in p[1] || 'tag' in p[1])).map(p => p[0]), genre) +
+    section('rating', '評価', [now.rating && labelIn(RATING_STEPS, now.rating)], chips('rating', RATING_STEPS)) +
+    section('year', '読了した年', [now.year && now.year + '年'], chips('year', years.map(y => [y, y + '年']))) +
+    section('tag', 'タグ', [now.tag && '#' + now.tag], chips('tag', allValues('tags').map(t => [t, '#' + t]))) +
+    '<button type="button" class="v2-btn fill" data-done style="width:100%;margin-top:16px;padding:13px">' + shown + '冊を見る</button>' +
+    (pickedList().length ? '<button type="button" class="v2-btn quiet" data-clear style="width:100%;margin-top:10px">すべて解除</button>' : ''));
+  el.onclick = e => {
+    const t = e.target.closest('button');
+    if(!t) return;
+    const d = t.dataset;
+    if(t.hasAttribute('data-done')){ closeSheet(); $('screenList').scrollTop = 0; return; }
+    if(d.sec) filterOpen = filterOpen === d.sec ? '' : d.sec;
+    else {
+      if(t.hasAttribute('data-clear')) setPick(NO_PICK);
+      else {
+        const value = d.key === 'rating' ? Number(d.v) : d.v;
+        const next = currentPick();
+        next[d.key] = next[d.key] === value ? NO_PICK[d.key] : value;
+        if(d.key === 'major') next.minor = next.format = next.style = null;
+        setPick(next);
+      }
+      renderList();
+    }
+    const keep = el.scrollTop;
+    renderFilterSheet();
+    el.scrollTop = keep;
+  };
 }
 $('shelfTabs').addEventListener('click', e => {
   const t = e.target.closest('button');
   if(!t) return;
-  if(t.hasAttribute('data-more')) shelfMore = !shelfMore;
-  else if(t.hasAttribute('data-author-off')) shelfAuthor = '';
+  if(t.hasAttribute('data-more')){ filterOpen = ''; renderFilterSheet(); return; }
+  if(t.hasAttribute('data-author-off')) shelfAuthor = '';
   else shelfFolder = t.dataset.folder || null;
   renderList();
 });
 $('shelfMoreBox').addEventListener('click', e => {
   const t = e.target.closest('button');
   if(!t) return;
-  const d = t.dataset;
-  if(d.rating) shelfRating = shelfRating === +d.rating ? 0 : +d.rating;
-  if(d.year) shelfYear = shelfYear === d.year ? '' : d.year;
-  if(d.tag) shelfTag = shelfTag === d.tag ? '' : d.tag;
+  if(t.hasAttribute('data-clear')) setPick(NO_PICK);
+  else { const p = pickedList()[Number(t.dataset.drop)]; if(p) setPick(Object.assign(currentPick(), p[1])); }
   renderList();
 });
 $('selectFolderBtn').addEventListener('click', () => {

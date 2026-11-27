@@ -233,7 +233,16 @@ input, textarea, select{ color:var(--ink); }
 .shelf-tabs button.on{ color:var(--ink); font-weight:700; border-bottom-color:var(--accent); }
 .list-header.compact .shelf-tabs{ margin-bottom:10px; }
 .shelf-more{ padding:0 var(--side) 12px; }
-.shelf-more .v2-label{ margin-top:6px; }
+.filter-sec{ border-bottom:1px solid var(--line); }
+.filter-head{ width:100%; display:flex; align-items:center; gap:10px; background:none; border:none; font:inherit; color:var(--ink); padding:15px 2px; cursor:pointer; text-align:left; }
+.filter-head b{ font-size:15px; flex:0 0 auto; }
+.filter-head span{ flex:1; min-width:0; font-size:12.5px; color:var(--accent); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.filter-head i{ font-style:normal; font-size:12px; color:var(--ink-faint); }
+.filter-body{ padding:0 0 15px; }
+.filter-body .v2-chip{ font-size:13.5px; padding:8px 14px; }
+.filter-body .v2-chip .n{ margin-left:6px; font-size:11px; opacity:.65; }
+.filter-sub{ margin-top:14px; padding-left:12px; border-left:2px solid var(--accent); }
+.filter-sub .v2-label:first-child{ margin-top:0; }
 .shelf-progress{ position:absolute; left:0; right:0; bottom:0; height:3px; background:rgba(0,0,0,.45); z-index:1; }
 .shelf-progress i{ display:block; height:100%; background:#6DBE8C; }
 .book-card .book-meta{ display:none; }

@@ -182,8 +182,6 @@
   }
   /* 下にスクロール中は検索窓と「大分類／小分類」の見出しを畳む */
   .list-header.compact .search-wrap{ max-height:0; opacity:0; padding-bottom:0; }
-  .list-header.compact .cat-filter-label{ display:none; }
-  .list-header.compact .cat-filter-row .filter-tabs{ padding-bottom:10px; }
   .search-input{
     width:100%; border:1px solid var(--line); background:var(--surface);
     border-radius:var(--pill); padding:11px 18px; font-size:15px;
@@ -205,9 +203,6 @@
     transition:background .15s ease, color .15s ease;
   }
   .filter-chip.active{ background:var(--accent); border-color:var(--accent); color:var(--paper); }
-  .cat-filter-row{ display:none; }
-  .cat-filter-row.show{ display:block; }
-  .cat-filter-label{ font-size:12px; color:var(--ink-faint); margin:0 var(--side) 8px; }
 
   /* ---------- 本棚：3列の表紙グリッド ---------- */
   .shelf-wrap{ padding:0 var(--side) calc(122px + env(safe-area-inset-bottom)); }
@@ -1471,22 +1466,6 @@
         <div class="filter-chip" data-status="reading">読書中</div>
         <div class="filter-chip" data-status="stay">ステイ</div>
         <div class="filter-chip" data-status="tsundoku">積読</div>
-      </div>
-      <div class="cat-filter-row" id="majorFilterRow">
-        <p class="cat-filter-label">大分類</p>
-        <div class="filter-tabs" id="majorFilterTabs"></div>
-      </div>
-      <div class="cat-filter-row" id="minorFilterRow">
-        <p class="cat-filter-label">小分類</p>
-        <div class="filter-tabs" id="minorFilterTabs"></div>
-      </div>
-      <div class="cat-filter-row" id="formatFilterRow">
-        <p class="cat-filter-label">判型</p>
-        <div class="filter-tabs" id="formatFilterTabs"></div>
-      </div>
-      <div class="cat-filter-row" id="styleFilterRow">
-        <p class="cat-filter-label">書き方</p>
-        <div class="filter-tabs" id="styleFilterTabs"></div>
       </div>
     </div>
     <button class="shelf-meta" id="shelfMeta" type="button"></button>
@@ -3066,8 +3045,7 @@
   let nextIdNum = computeNextId();
   if(_bootMigration.changedBooks.length) saveBooks();
 
-  /* 絞り込みは3段階の枝分かれ。それぞれ独立して保持し、
-     ステータスを選んだまま大分類・小分類を切り替えられるようにする。 */
+  /* 絞り込み。ステータスと分類は別々に保持し、重ねて効く。 */
   let statusFilter = null;   // null（指定なし）/ 'reading' / 'done'
   let majorFilter = null;    // 大分類のid
   let minorFilter = null;    // 小分類のid
@@ -3235,78 +3213,12 @@
   function chipLabel(label, count){
     return count > 0 ? label + ' ' + count : label;
   }
-  // 絞り込みの各段階で対象になる本
-  function booksInStatus(){
-    return statusFilter ? books.filter(b => b.status === statusFilter) : books;
-  }
-  function booksInMajor(){
-    return majorFilter ? booksInStatus().filter(b => b.majorCategory === majorFilter) : [];
-  }
-  // 判型の枝で対象になる本（大分類を選んでいないときはステータスまでで絞る）
-  function booksInMinor(){
-    const base = majorFilter ? booksInMajor() : booksInStatus();
-    return minorFilter ? base.filter(b => (b.minorCategories || []).includes(minorFilter)) : base;
-  }
-  /* 読了／読書中 → 大分類 → 小分類 と枝分かれして表示する。
-     大分類は「ステータスを選んだとき」、小分類は「大分類を選んだとき」に現れる。 */
+  // 本棚の上に常に出すのは読了・読書中などの4つだけ。分類や評価は「絞り込み」の画面(v2.js)で選ぶ
   function renderFilterTabs(){
     document.getElementById('filterTabs').querySelectorAll('.filter-chip').forEach(chip => {
       const key = chip.dataset.status;
       chip.classList.toggle('active', key === statusFilter);
       chip.textContent = chipLabel(statusLabelMap[key], books.filter(b => b.status === key).length);
-    });
-
-    const statusBooks = booksInStatus();
-    const majorTabsEl = document.getElementById('majorFilterTabs');
-    majorTabsEl.innerHTML = '';
-    const usedMajors = categories.filter(c => statusBooks.some(b => b.majorCategory === c.id));
-    usedMajors.forEach(major => {
-      const chip = document.createElement('div');
-      chip.className = 'filter-chip' + (majorFilter === major.id ? ' active' : '');
-      chip.dataset.major = major.id;
-      chip.textContent = chipLabel(major.label, statusBooks.filter(b => b.majorCategory === major.id).length);
-      majorTabsEl.appendChild(chip);
-    });
-    document.getElementById('majorFilterRow').classList.toggle('show', !!statusFilter && usedMajors.length > 0);
-
-    const majorBooks = booksInMajor();
-    const major = majorFilter ? findMajor(majorFilter) : null;
-    const usedMinors = major
-      ? major.minors.filter(m => majorBooks.some(b => (b.minorCategories || []).includes(m.id)))
-      : [];
-    const minorTabsEl = document.getElementById('minorFilterTabs');
-    minorTabsEl.innerHTML = '';
-    usedMinors.forEach(minor => {
-      const chip = document.createElement('div');
-      chip.className = 'filter-chip' + (minorFilter === minor.id ? ' active' : '');
-      chip.dataset.minor = minor.id;
-      chip.textContent = chipLabel(minor.label, majorBooks.filter(b => (b.minorCategories || []).includes(minor.id)).length);
-      minorTabsEl.appendChild(chip);
-    });
-    document.getElementById('minorFilterRow').classList.toggle('show', !!majorFilter && usedMinors.length > 0);
-
-    /* 判型と書き方は一番下の枝で、別々の行に出す。最初の画面では出さず、
-       ステータス → 大分類と選んで、その中に付いた本があるときだけ出す。
-       判型と書き方は重ねて絞り込める。 */
-    const shapeBase = booksInMinor();
-    if(!majorFilter){ formatFilter = null; styleFilter = null; }
-    if(formatFilter && !shapeBase.some(b => b.format === formatFilter)) formatFilter = null;
-    if(styleFilter && !shapeBase.some(b => b.style === styleFilter)) styleFilter = null;
-    [
-      ['formatFilterRow', 'formatFilterTabs', FORMATS, 'format', formatFilter],
-      ['styleFilterRow', 'styleFilterTabs', STYLES, 'style', styleFilter]
-    ].forEach(([rowId, tabsId, options, field, current]) => {
-      const used = options.filter(o => shapeBase.some(b => b[field] === o[0]));
-      const tabsEl = document.getElementById(tabsId);
-      tabsEl.innerHTML = '';
-      used.forEach(o => {
-        const chip = document.createElement('div');
-        chip.className = 'filter-chip' + (current === o[0] ? ' active' : '');
-        chip.dataset.value = o[0];
-        chip.textContent = chipLabel(o[1], shapeBase.filter(b => b[field] === o[0]).length);
-        tabsEl.appendChild(chip);
-      });
-      document.getElementById(rowId).classList.toggle('show', !!majorFilter && used.length > 0);
     });
   }
   /* 並び替えの基準日は読了日。読了日が無い本（読書中）は読み始めた日、
@@ -6716,58 +6628,12 @@
   /* =========================================================
      11. 一覧のフィルタ・FAB・詳細のアクションバー
   ========================================================= */
-  /* チップはもう一度タップすると解除。ステータスを切り替えても、
-     大分類・小分類の選択は（対象が残っていれば）そのまま保つ。 */
+  /* チップはもう一度タップすると解除。 */
   document.getElementById('filterTabs').addEventListener('click', e => {
     const chip = e.target.closest('.filter-chip');
     if(!chip) return;
     const key = chip.dataset.status;
-    if(statusFilter === key){
-      statusFilter = null;
-      majorFilter = null;
-      minorFilter = null;
-    } else {
-      statusFilter = key;
-      if(majorFilter && !books.some(b => b.status === key && b.majorCategory === majorFilter)){
-        majorFilter = null;
-        minorFilter = null;
-      } else if(minorFilter && !books.some(b => b.status === key && b.majorCategory === majorFilter && (b.minorCategories || []).includes(minorFilter))){
-        minorFilter = null;
-      }
-    }
-    renderList();
-  });
-  document.getElementById('majorFilterTabs').addEventListener('click', e => {
-    const chip = e.target.closest('.filter-chip');
-    if(!chip) return;
-    const id = chip.dataset.major;
-    if(majorFilter === id){
-      majorFilter = null;
-    } else {
-      majorFilter = id;
-    }
-    minorFilter = null;   // 大分類を変えたら小分類の選択はリセットする
-    renderList();
-  });
-  document.getElementById('minorFilterTabs').addEventListener('click', e => {
-    const chip = e.target.closest('.filter-chip');
-    if(!chip) return;
-    const id = chip.dataset.minor;
-    minorFilter = (minorFilter === id) ? null : id;
-    renderList();
-  });
-  document.getElementById('formatFilterTabs').addEventListener('click', e => {
-    const chip = e.target.closest('.filter-chip');
-    if(!chip) return;
-    const value = chip.dataset.value;
-    formatFilter = (formatFilter === value) ? null : value;
-    renderList();
-  });
-  document.getElementById('styleFilterTabs').addEventListener('click', e => {
-    const chip = e.target.closest('.filter-chip');
-    if(!chip) return;
-    const value = chip.dataset.value;
-    styleFilter = (styleFilter === value) ? null : value;
+    statusFilter = statusFilter === key ? null : key;
     renderList();
   });
   document.getElementById('searchClearBtn').addEventListener('click', () => {
@@ -8483,12 +8349,14 @@
     if(!w || !h || w < 20) return;
     const ar = w / h;
     const shelf = img.parentElement && img.parentElement.classList.contains('book-cover') ? img.parentElement : null;
-    if(shelf && shelf.parentElement && shelf.parentElement.classList.contains('cover-slot')){
+    if(shelf && shelf.parentElement && shelf.parentElement.matches('.cover-slot, .series-stack')){
       const slotAr = 3 / 4.3;
       if(Math.abs(ar - slotAr) / slotAr < 0.04) return;
       // 細長い本は高さいっぱい・幅を詰める。横に広い本は幅いっぱい・高さを詰めて棚板に立てる
       shelf.style.width = (ar < slotAr ? ar / slotAr * 100 : 100) + '%';
       shelf.style.aspectRatio = String(ar);
+      // 束ねた本は、後ろに重ねる本もいちばん前の本と同じ大きさにする
+      shelf.parentElement.querySelectorAll('.series-back').forEach(x => { x.style.width = shelf.style.width; x.style.aspectRatio = shelf.style.aspectRatio; });
       return;
     }
     const box = img.parentElement;
