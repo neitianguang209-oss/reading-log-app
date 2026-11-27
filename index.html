@@ -1460,14 +1460,19 @@
         <button type="button" class="search-clear" id="searchClearBtn" aria-label="検索をやめる">×</button>
       </div>
       <div class="shelf-tabs" id="shelfTabs"></div>
+    </div>
+    <!-- 「絞り込み」を押したときだけ開く。閉じている間は、選んだ条件だけを小さく出す -->
+    <div class="shelf-panel" id="shelfPanel" hidden>
+      <div class="panel-label">状態</div>
       <div class="filter-tabs" id="filterTabs">
         <div class="filter-chip" data-status="done">読了</div>
         <div class="filter-chip" data-status="reading">読書中</div>
         <div class="filter-chip" data-status="stay">ステイ</div>
         <div class="filter-chip" data-status="tsundoku">積読</div>
       </div>
-      <div class="shelf-more" id="shelfMoreBox" hidden></div>
+      <div class="shelf-more" id="shelfMoreBox"></div>
     </div>
+    <div class="shelf-picked" id="shelfPicked" hidden></div>
     <button class="shelf-meta" id="shelfMeta" type="button"></button>
     <div class="shelf-wrap" id="shelfWrap"></div>
     <button class="fab" id="fabAdd" title="本を追加" type="button">＋</button>
@@ -1479,7 +1484,6 @@
       <p class="select-count" id="selectCount"></p>
       <div class="select-bar-buttons">
         <button class="save-btn secondary" id="selectCancelBtn" type="button">キャンセル</button>
-        <button class="save-btn secondary" id="selectFolderBtn" type="button">フォルダ</button>
         <button class="save-btn secondary" id="selectSeriesBtn" type="button">束ねる</button>
         <button class="save-btn danger-fill" id="selectDeleteBtn" type="button">削除</button>
       </div>

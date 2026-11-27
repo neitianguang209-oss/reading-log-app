@@ -62,17 +62,14 @@ body, button, input, textarea, select{ font-family:var(--sans); }
 .home-now-card{ position:relative; margin-top:16px; }
 .home-now-card .frog-peek{ position:absolute; right:18px; top:-40px; width:62px; margin:0; pointer-events:none; }
 .home-bank{ padding:16px 18px 0; }
-.home-bank-top{ min-height:92px; padding-right:92px; }
 .home-bank .k{ display:block; font-size:12px; }
 .home-bank .bal{ font-size:36px; margin-top:2px; }
 .home-bank .sub{ font-size:11.5px; opacity:.9; padding-bottom:10px; }
-.home-bank .frog-coin{ top:10px; bottom:auto; right:12px; width:86px; }
 .home-bank-row{ display:grid; grid-template-columns:1fr 1fr; border-top:1px dashed rgba(255,255,255,.55); }
 .home-bank-row > div{ padding:10px 0 12px; text-align:center; }
 .home-bank-row > div + div{ border-left:1px dashed rgba(255,255,255,.55); }
 .home-bank-row .v{ font-size:23px; font-weight:800; }
 .home-bank-row .v small{ font-size:11px; font-weight:600; margin-left:2px; }
-.no-frog .home-bank-top{ padding-right:0; }
 .no-frog .home-now-card{ margin-top:0; }
 
 /* ---------- 画面のいちばん上の文字が薄くならないように ---------- */
@@ -143,6 +140,26 @@ button.cal-cell:active .cal-pile{ transform:scale(.95); }
 .author-row b{ color:var(--accent); font-weight:600; }
 .author-link{ border:none; background:none; padding:2px 0; font:inherit; color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--accent-line); }
 #recBody .stat-card{ margin-top:12px; }
+/* まとめ：色つきの札と、区切りごとの色 */
+.tiles{ display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; margin-bottom:10px; }
+.tile{ background:var(--c); color:#fff; border-radius:var(--radius); padding:12px 6px 10px; text-align:center; min-width:0; }
+.tile .k{ font-size:11px; line-height:1.4; min-height:31px; display:flex; align-items:center; justify-content:center; }
+.tile .v{ font-size:24px; font-weight:800; }
+.tile .v small{ font-size:11px; font-weight:600; margin-left:2px; }
+.tile .d{ font-size:10.5px; opacity:.9; min-height:16px; }
+.sum-asset .bal{ margin-top:4px; font-size:34px; }
+.sum .v2-sec h2, .sum .section-heading{ display:inline-block; width:auto; background:var(--c, var(--accent)); color:#fff; font-size:13.5px; font-weight:700; border-radius:var(--pill); padding:4px 14px; }
+.sum .section-heading{ margin:26px 0 10px; }
+.sum .tint{ border-top:4px solid var(--c); background:color-mix(in srgb, var(--c) 9%, var(--surface)); }
+.sum .status-cols.tint{ border-radius:var(--radius); }
+.sum .tint .status-col{ background:transparent; box-shadow:none; }
+.sum .tint .stat-row .v, .sum .tint .stat-num, .sum .tint .sl-main, .sum .tint .speed-main em{ color:var(--c); }
+.sum .tint .stat-label{ color:var(--ink); font-weight:700; }
+.sum .tint .bars .col i{ background:color-mix(in srgb, var(--c) 38%, var(--surface)); }
+.sum .tint .bars .col.cur i{ background:var(--c); }
+.speed-main{ text-align:center; font-size:14px; font-weight:700; margin-bottom:12px; }
+.speed-main em{ font-style:normal; font-size:28px; font-weight:800; margin:0 3px; }
+.stat-row.two{ grid-template-columns:1fr 1fr; }
 
 /* ---------- 設定への出入り ---------- */
 .v2-gear{ border:none; background:none; color:var(--ink-soft); padding:4px 0 4px 12px; vertical-align:middle; cursor:pointer; }

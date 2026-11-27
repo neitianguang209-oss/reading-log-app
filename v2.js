@@ -39,10 +39,9 @@ const ui = {
   period: 'month', periodOffset: 0, trend: 'count',
   memoFilter: 'all', memoQuery: '', memoShow: 40, bankShow: 40, readingOpen: false
 };
-let shelfFolder = null;      // null=すべて / フォルダ名
 let shelfAuthor = '';        // 著者名でたどる
-let filterOpen = '';   // 絞り込みの画面で開いている項目
-let shelfRating = 0, shelfYear = '', shelfTag = '';
+let panelOpen = false, moreOpen = false;   // 本棚の絞り込みと、その中の「評価・読んだ年」を開いているか
+let shelfRating = 0, shelfYear = '';
 
 function readJSON(key, fallback){
   try{ const v = JSON.parse(localStorage.getItem(key) || 'null'); return v === null ? fallback : v; }
@@ -127,20 +126,6 @@ const frogPeekSVG = () => '<svg class="frog frog-peek" viewBox="160 156 292 232"
   '<path d="M267 300q39 33 78 0" fill="none" stroke="#1F3522" stroke-width="9" stroke-linecap="round"/>' +
   '<ellipse cx="226" cy="366" rx="30" ry="21" fill="#7AB578"/><ellipse cx="386" cy="366" rx="30" ry="21" fill="#7AB578"/>' +
   '</svg>';
-// コインかえる：にっこり目で、読書資産のコインを抱える
-const frogCoinSVG = () => '<svg class="frog frog-coin" viewBox="130 150 352 372" aria-hidden="true">' +
-  '<circle cx="238" cy="208" r="44" fill="#8CC48A"/><circle cx="374" cy="208" r="44" fill="#8CC48A"/>' +
-  '<ellipse cx="306" cy="285" rx="130" ry="89" fill="#8CC48A"/>' +
-  '<path d="M214 214q24-30 48 0M350 214q24-30 48 0" fill="none" stroke="#1F3522" stroke-width="11" stroke-linecap="round"/>' +
-  '<circle cx="214" cy="292" r="17" fill="#D9A592"/><circle cx="398" cy="292" r="17" fill="#D9A592"/>' +
-  '<path d="M270 290q36 44 72 0z" fill="#1F3522" stroke="#1F3522" stroke-width="8" stroke-linejoin="round"/>' +
-  '<path fill="#D2944A" d="M236 360l70-14 70 14 94 130q-164 46-328 0z"/>' +
-  '<path d="M236 361q70 38 140 0" fill="none" stroke="#B0732F" stroke-width="11" stroke-linecap="round"/>' +
-  '<circle cx="306" cy="440" r="66" fill="#FFD54A" stroke="#B07A10" stroke-width="10"/>' +
-  '<path d="M280 408l26 34 26-34M306 442v38M284 446h44M284 464h44" fill="none" stroke="#8A5D08" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>' +
-  '<ellipse cx="238" cy="452" rx="23" ry="19" fill="#8CC48A"/><ellipse cx="374" cy="452" rx="23" ry="19" fill="#8CC48A"/>' +
-  '</svg>';
-
 /* ---------- 本への書き込み（必ずここを通す） ---------- */
 function updateBook(id, fn){
   const b = bookById(id);
@@ -869,18 +854,20 @@ function renderHome(){
   const strip = (title, list) => list.length ? '<div class="v2-sec"><h2>' + title + '</h2></div><div class="home-strip">' + list.map(b =>
     '<button type="button" class="home-book" data-open="' + esc(b.id) + '">' + coverHTML(b) + '<span>' + esc(oneLine(b.title)) + '</span></button>').join('') + '</div>' : '';
   const nowCard = b => {
-    const time = (plusOf(b).sessions || []).reduce((s, x) => s + x.elapsed, 0);
+    const measured = speedOf(plusOf(b).sessions || []);
     const days = b.startDate ? Math.max(1, Math.round((dateToTime(today) - dateToTime(b.startDate)) / 86400000) + 1) : 0;
     const mine = activeSession && activeSession.bookId === b.id;
     return '<div class="v2-card home-now-card">' + frogPeekSVG() + '<div class="home-now">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="home-now-info">' +
       '<div class="home-now-title" data-open="' + esc(b.id) + '">' + esc(oneLine(b.title)) + '</div><div class="v2-sub">' + esc(b.author) + '</div>' +
-      '<div class="v2-sub" style="margin-top:8px">' + [days ? days + '日目' : '', settings.showTime && time ? '合計 ' + durationText(time) : ''].filter(Boolean).join('・') + '</div>' + progressHTML(b) + '</div></div>' +
+      '<div class="v2-sub" style="margin-top:8px">' + [days ? days + '日目' : '', settings.showTime && settings.showPages && measured.pages ? measured.pages + 'ページを' + durationText(measured.ms) : ''].filter(Boolean).join('・') + '</div>' + progressHTML(b) + '</div></div>' +
       '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-quote="' + esc(b.id) + '">＋ 引用・セリフ</button></div></div>';
   };
   const alsoRow = b => '<div class="also-row">' + coverHTML(b, 'data-top="' + esc(b.id) + '"') + '<div class="t" data-top="' + esc(b.id) + '"><b>' + esc(oneLine(b.title)) + '</b>' + progressHTML(b) + '</div>' +
     '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-quote="' + esc(b.id) + '">引用</button></div>';
   const week = totalsFor(periodRange('week', 0));
-  const todayTime = allSessions().filter(s => s.date === today).reduce((a, s) => a + s.elapsed, 0);
+  const todays = allSessions().filter(s => s.date === today);
+  const todayRead = speedOf(todays), todayTime = todays.reduce((a, s) => a + s.elapsed, 0);
+  const todayText = todayRead.pages ? todayRead.pages + '<small>ページ</small> ' + Math.round(todayRead.ms / 60000) + '<small>分</small>' : Math.round(todayTime / 60000) + '<small>分</small>';
   const month = totalsFor(periodRange('month', 0));
   const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div></div>';
   el.innerHTML =
@@ -888,9 +875,9 @@ function renderHome(){
     (reading.length ? nowCard(reading[0]) + (reading.length > 1 ? '<div class="v2-card home-also">' + reading.slice(1).map(alsoRow).join('') + '</div>' : '') : '<div class="v2-card v2-empty">読書中の本はありません。<br>右下の「＋」から本を追加するか、下の本を開いて始めましょう。</div>') +
     '<div class="bank home-bank" data-color="' + esc(settings.bank) + '">' +
       '<div class="home-bank-top tappable" data-goto="bank"><div class="k">今月の読書資産</div><div class="bal">' + num(month.money) + '<small>円</small></div>' +
-      '<div class="sub">これまで ' + yen(balanceNow()) + '　通帳 ›</div></div>' + frogCoinSVG() +
+      '<div class="sub">これまで ' + yen(balanceNow()) + '　通帳 ›</div></div>' +
       '<div class="home-bank-row">' +
-      (settings.showTime ? cell('今日', Math.round(todayTime / 60000) + '<small>分</small>', 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
+      (settings.showTime ? cell('今日の記録', todayText, 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
       cell('今月の読了', month.count + '<small>冊</small>', 'summary') + '</div></div>' +
     waitingImpressionHTML() + inboxHTML() +
     strip('ひと休み中', stays) + strip('最近読んだ本', recent) + strip('次に読みたい本', next);
@@ -926,7 +913,7 @@ function renderRecord(){
   $('v2Fab').classList.toggle('show', !isSettings);
   if(isSettings){ refreshDataMenuAuthUI(); refreshStorageInfo(); renderSettings(); return; }
   if(ui.tab === 'calendar') el.innerHTML = calendarHTML();
-  else if(ui.tab === 'summary') el.innerHTML = summaryHTML();
+  else if(ui.tab === 'summary'){ el.innerHTML = summaryHTML(); tintSummary(); }
   else el.innerHTML = bankHTML();
 }
 function genreRows(list, valueOf, textOf){
@@ -955,16 +942,16 @@ function summaryHTML(){
   const t = totalsFor(range);
   const prev = ui.period === 'all' ? null : totalsFor(periodRange(ui.period, ui.periodOffset - 1));
   const diff = (a, b, fmt) => prev ? (a - b === 0 ? '±0' : (a > b ? '+' : '−') + fmt(Math.abs(a - b))) : '';
-  const cell = (k, v, d) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>';
-  const cells = [cell('読了', t.count + '<small>冊</small>', prev ? diff(t.count, prev.count, String) : '')];
-  if(settings.showPages) cells.push(cell('ページ', num(t.pages), t.noPages ? t.noPages + '冊は未登録' : (prev ? diff(t.pages, prev.pages, num) : '')));
-  if(settings.showTime) cells.push(cell('読書時間', t.time >= 3600000 ? (t.time / 3600000).toFixed(1) + '<small>時間</small>' : Math.round(t.time / 60000) + '<small>分</small>', prev ? diff(t.time, prev.time, durationText) : ''));
-  cells.push(cell('メモ', num(t.memos), prev ? diff(t.memos, prev.memos, String) : ''));
-  cells.push(cell('読書資産', '<span style="font-size:19px">' + yen(t.money) + '</span>', prev ? diff(t.money, prev.money, yen) : ''));
+  // いちばん上は色つきの札
+  const tile = (color, k, v, d) => '<div class="tile" style="--c:' + color + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div><div class="d">' + d + '</div></div>';
+  const tiles = [tile('#F07F00', '読了', t.count + '<small>冊</small>', prev ? diff(t.count, prev.count, String) : '')];
+  if(settings.showPages) tiles.push(tile('#1586CC', 'ページ', num(t.pages), t.noPages ? t.noPages + '冊は未登録' : (prev ? diff(t.pages, prev.pages, num) : '')));
+  tiles.push(tile('#6C55E0', 'メモ', num(t.memos), prev ? diff(t.memos, prev.memos, String) : ''));
+  const asset = '<div class="bank sum-asset" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書資産</span><span>' + (prev ? range.prev + ' ' + diff(t.money, prev.money, yen) : '') + '</span></div><div class="bal">' + num(t.money) + '<small>円</small></div></div>';
   // 直近6か月の推移
   const months = [];
   for(let i = -5; i <= 0; i++){ const r = periodRange('month', i); months.push({ label: parseInt(r.from.slice(5, 7), 10) + '月', t: totalsFor(r) }); }
-  const trends = [['count', '冊数', x => x, String]].concat(settings.showPages ? [['pages', 'ページ', x => x, num]] : [], settings.showTime ? [['time', '時間', x => x, v => (v / 3600000).toFixed(1) + 'h']] : [], [['money', '資産', x => x, num]]);
+  const trends = [['count', '冊数', x => x, String]].concat(settings.showPages ? [['pages', 'ページ', x => x, num]] : [], [['money', '資産', x => x, num]]);
   const tr = trends.find(x => x[0] === ui.trend) || trends[0];
   const max = Math.max(1, ...months.map(x => x.t[tr[0]]));
   const bars = months.map((x, i) => '<div class="col' + (i === 5 ? ' cur' : '') + '"><b>' + (x.t[tr[0]] ? tr[3](x.t[tr[0]]) : '') + '</b><i style="height:' + Math.round(x.t[tr[0]] / max * 90) + 'px"></i><span>' + x.label + '</span></div>').join('');
@@ -972,15 +959,30 @@ function summaryHTML(){
   // 分析の中身も、同じ期間でここに続けて出す
   statsRange = ui.period === 'all' ? 'total' : 'year';
   statsYear = Number((range.from || todayStr()).slice(0, 4));
-  return '<div class="v2-seg">' + [['week', '週'], ['month', '月'], ['year', '年'], ['all', '全体']].map(p => '<button type="button" data-period="' + p[0] + '" class="' + (ui.period === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>' +
+  return '<div class="sum"><div class="v2-seg">' + [['week', '週'], ['month', '月'], ['year', '年'], ['all', '全体']].map(p => '<button type="button" data-period="' + p[0] + '" class="' + (ui.period === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>' +
     (ui.period === 'all' ? '' : '<div class="v2-nav"><button type="button" data-step="-1" aria-label="前へ">‹</button><b>' + range.label + '</b><button type="button" data-step="1" aria-label="次へ"' + (ui.periodOffset >= 0 ? ' disabled' : '') + '>›</button></div>') +
-    '<div class="v2-card"><div class="stat-row">' + cells.join('') + '</div>' + (prev ? '<div class="v2-sub" style="text-align:center;margin-top:6px">増減は' + range.prev + '</div>' : '') + '</div>' +
+    '<div class="tiles">' + tiles.join('') + '</div>' + asset +
     speedHTML(range) + paceHTML() + emotionHTML(range) +
     '<div class="v2-sec"><h2>直近6か月</h2></div><div class="v2-card"><div class="v2-seg">' + trends.map(x => '<button type="button" data-trend="' + x[0] + '" class="' + (tr[0] === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div><div class="bars">' + bars + '</div></div>' +
     (genres ? '<div class="v2-sec"><h2>ジャンル</h2></div><div class="v2-card">' + genres + '</div>' : '') +
     buildGenreCard(t.done) + buildGenreRatingCard(t.done) + authorHTML(t.done) + buildPaceCard(t.done) +
     '<div class="v2-sec"><h2>残した言葉</h2></div>' + buildWordsCard(t.done) + buildRecallCard() + buildShelfStatusRow() +
-    '<div class="v2-sec"><h2>積み上がった本</h2><span class="v2-sub">' + t.count + '冊</span></div><div class="v2-card">' + stackHTML(t.done) + '</div>';
+    '<div class="v2-sec"><h2>積み上がった本</h2><span class="v2-sub">' + t.count + '冊</span></div><div class="v2-card">' + stackHTML(t.done) + '</div></div>';
+}
+// まとめの区切りごとに色を変える（見出しと、その下のカードを同じ色に）
+const TINTS = ['#00A046', '#E8458F', '#1586CC', '#F07F00', '#6C55E0', '#007F86', '#E5383F', '#D99400'];
+function tintSummary(){
+  const box = document.querySelector('#recBody .sum');
+  if(!box) return;
+  let i = -1, fresh = false;
+  Array.from(box.children).forEach(el => {
+    const head = el.matches('.v2-sec, .section-heading');
+    if(!head && !el.matches('.v2-card, .stat-card, .status-cols')) return;
+    if(head || (!fresh && !el.matches('.status-cols'))) i++;
+    fresh = head;
+    el.style.setProperty('--c', TINTS[Math.max(0, i) % TINTS.length]);
+    if(!head) el.classList.add('tint');
+  });
 }
 // まとめ：読む速さ。ページを記録した回だけで計算する
 function speedHTML(range){
@@ -998,12 +1000,12 @@ function speedHTML(range){
   }).sort((a, c) => a.v.perPage - c.v.perPage);
   const wholes = rows.filter(r => r.whole);
   const avg = wholes.length ? wholes.reduce((s, r) => s + r.whole, 0) / wholes.length : 0;
-  const cell = (k, v, d) => '<div><div class="k">' + k + '</div><div class="v" style="font-size:18px">' + v + '</div><div class="d">' + d + '</div></div>';
+  const cell = (k, v, d) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>';
   const row = r => '<button type="button" class="speed-row" data-open="' + esc(r.b.id) + '"><b>' + esc(oneLine(r.b.title)) + '</b>' +
-    '<span>1ページ <em>' + perPageText(r.v.perPage) + '</em></span><span>1冊 <em>' + (r.whole ? '約' + durationText(r.whole) : '—') + '</em></span></button>';
-  return head + '<div class="v2-card"><div class="stat-row">' + cell('1ページ', perPageText(total.perPage), '') + cell('1冊', avg ? durationText(avg) : '—', avg ? wholes.length + '冊の平均' : '') +
-    cell('測ったページ', num(total.pages) + '<small>p</small>', durationText(total.ms)) + '</div>' +
-    '<div class="v2-sub" style="margin:8px 0 4px">ページを入れた' + total.counted + '回（全' + total.total + '回）から計算。1冊は「1ページの速さ×全ページ」の目安です。</div>' +
+    '<span class="all">' + r.v.pages + 'ページを' + durationText(r.v.ms) + '</span><span>1ページ <em>' + perPageText(r.v.perPage) + '</em></span><span>1冊 <em>' + (r.whole ? '約' + durationText(r.whole) : '—') + '</em></span></button>';
+  return head + '<div class="v2-card"><div class="speed-main"><em>' + num(total.pages) + '</em>ページを<em>' + durationText(total.ms) + '</em></div>' +
+    '<div class="stat-row two">' + cell('1ページあたり', perPageText(total.perPage), '') + cell('1冊あたり', avg ? durationText(avg) : '—', avg ? wholes.length + '冊の平均' : '') + '</div>' +
+    '<div class="v2-sub" style="margin:8px 0 4px">※タイマーで測ってページを入れた' + total.counted + '回だけの数字です（測っていない読書は入りません）。1冊は「1ページの速さ×全ページ」の目安です。</div>' +
     rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? '<details><summary class="v2-link">ほかの本（' + (rows.length - 5) + '冊）</summary>' + rows.slice(5).map(row).join('') + '</details>' : '') + '</div>';
 }
 function bankHTML(){
@@ -1068,13 +1070,12 @@ function v2DetailTop(b){
     const cur = b.status === 'done' ? 0 : currentPageOf(b);
     html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');
   }
-  if(settings.showTime && time) html += '<div class="d-line"><span>読書時間</span><b>' + durationText(time) + '（' + sessions.length + '回）</b></div>';
   const speed = speedOf(sessions);
-  if(settings.showTime && settings.showPages && speed.perPage) html += '<div class="d-line"><span>1ページあたり</span><b>' + perPageText(speed.perPage) + '<span class="v2-sub">　' + speed.pages + 'ページ分から</span></b></div>' +
+  if(settings.showTime && time && !(settings.showPages && speed.perPage)) html += '<div class="d-line"><span>測った時間</span><b>' + durationText(time) + '<span class="v2-sub">　ページ未記録</span></b></div>';
+  if(settings.showTime && settings.showPages && speed.perPage) html += '<div class="d-line"><span>測った記録</span><b>' + speed.pages + 'ページを' + durationText(speed.ms) + '</b></div>' +
+    '<div class="d-line"><span>1ページあたり</span><b>' + perPageText(speed.perPage) + '</b></div>' +
     '<div class="d-line"><span>1冊あたり</span><b>' + (p.totalPages ? '約' + durationText(speed.perPage * p.totalPages) + '<span class="v2-sub">　全' + p.totalPages + 'ページ分</span>' : '<span class="v2-sub">全ページ数を入れると出ます</span>') + '</b></div>';
-  html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する') +
-    line('フォルダ', 'folders', esc((p.folders || []).join('・')), '入れる') +
-    line('タグ', 'tags', esc((p.tags || []).map(t => '#' + t).join(' ')), '付ける');
+  html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する');
   if(settings.showTime){
     if(sessions.length) html += '<details class="sessions"><summary>読書の履歴（' + sessions.length + '回）</summary>' + sessions.map(s => {
       const n = sessionPages(s);
@@ -1100,27 +1101,6 @@ function openTextSheet(title, fields, onSave){
     '<button type="button" class="v2-btn fill" id="textSave" style="width:100%;margin-top:14px;padding:13px">保存</button>');
   el.querySelector('#textSave').addEventListener('click', () => { onSave(Array.from(el.querySelectorAll('[data-f]')).map(i => i.value)); closeSheet(); refreshActive(); });
 }
-const allValues = key => Array.from(new Set(books.reduce((a, b) => a.concat(plusOf(b)[key] || []), []))).sort((a, b) => a.localeCompare(b, 'ja'));
-function openChoiceSheet(ids, key, title){
-  const label = key === 'folders' ? 'フォルダ' : 'タグ';
-  const render = () => {
-    const list = ids.map(bookById).filter(Boolean);
-    const has = v => list.every(b => (plusOf(b)[key] || []).includes(v));
-    const all = allValues(key);
-    const el = openSheet(title, '<div class="v2-chips">' + (all.length ? all.map(v => '<button type="button" class="v2-chip' + (has(v) ? ' on' : '') + '" data-v="' + esc(v) + '">' + esc(v) + '</button>').join('') : '<span class="v2-sub">まだ' + label + 'はありません</span>') + '</div>' +
-      '<label class="v2-label">新しい' + label + '</label><div class="v2-row" style="flex-wrap:nowrap"><input class="v2-input" id="choiceNew" placeholder="' + (key === 'folders' ? '例：就活で読む' : '例：心理学') + '"><button type="button" class="v2-btn" id="choiceAdd">追加</button></div>' +
-      '<button type="button" class="v2-btn fill" id="choiceDone" style="width:100%;margin-top:16px;padding:13px">完了</button>');
-    const set = (v, on) => ids.forEach(id => updateBook(id, p => { const cur = (p[key] || []).filter(x => x !== v); p[key] = on ? cur.concat(v) : cur; }));
-    el.querySelectorAll('[data-v]').forEach(c => c.addEventListener('click', () => { set(c.dataset.v, !has(c.dataset.v)); render(); refreshActive(); }));
-    el.querySelector('#choiceAdd').addEventListener('click', () => {
-      const v = el.querySelector('#choiceNew').value.trim();
-      if(!v) return;
-      set(v, true); render(); refreshActive();
-    });
-    el.querySelector('#choiceDone').addEventListener('click', () => { closeSheet(); refreshActive(); });
-  };
-  render();
-}
 $('detailBody').addEventListener('click', e => {
   const b = bookById(currentDetailId);
   if(!b) return;
@@ -1139,39 +1119,33 @@ $('detailBody').addEventListener('click', e => {
   else if(act === 'impress') openDoneSheet(b.id);
   else if(act === 'done'){ markDone(b.id); refreshActive(); }
   else if(act === 'price') openPriceSheet(b.id);
-  else if(act === 'folders') openChoiceSheet([b.id], 'folders', 'フォルダに入れる');
-  else if(act === 'tags') openChoiceSheet([b.id], 'tags', 'タグを付ける');
   else if(act === 'pages') openTextSheet('ページ', [['今のページ', plusOf(b).currentPage || '', 'number'], ['全部で何ページ', plusOf(b).totalPages || '', 'number']], v => updateBook(b.id, p => {
     p.currentPage = parseInt(v[0], 10) || null; p.totalPages = parseInt(v[1], 10) || null;
   }));
 });
 /* ---------- 本棚：フォルダ・お気に入り・絞り込み ---------- */
 function v2ShelfFilter(b){
-  const p = plusOf(b);
-  if(shelfFolder && !(p.folders || []).includes(shelfFolder)) return false;
   if(shelfAuthor && !authorsOf(b).includes(shelfAuthor)) return false;
   if(shelfRating && ratingOf(b) < shelfRating) return false;
   if(shelfYear && !(b.status === 'done' && (b.endDate || '').startsWith(shelfYear))) return false;
-  if(shelfTag && !(p.tags || []).includes(shelfTag)) return false;
   return true;
 }
-const v2ShelfNarrowed = () => !!(shelfFolder || shelfAuthor || shelfRating || shelfYear || shelfTag);
+const v2ShelfNarrowed = () => !!(shelfAuthor || shelfRating || shelfYear);
 const RATING_STEPS = [[5, '★5'], [4.5, '★4.5以上'], [4, '★4以上'], [3.5, '★3.5以上'], [3, '★3以上']];
 const labelIn = (list, value) => (list.find(o => o[0] === value) || ['', ''])[1];
 // 絞り込みの画面で選ぶ条件
-const currentPick = () => ({ major: majorFilter, minor: minorFilter, format: formatFilter, style: styleFilter, rating: shelfRating, year: shelfYear, tag: shelfTag });
+const currentPick = () => ({ major: majorFilter, minor: minorFilter, format: formatFilter, style: styleFilter, rating: shelfRating, year: shelfYear });
 function setPick(f){
   majorFilter = f.major; minorFilter = f.minor; formatFilter = f.format; styleFilter = f.style;
-  shelfRating = f.rating; shelfYear = f.year; shelfTag = f.tag;
+  shelfRating = f.rating; shelfYear = f.year;
 }
-const NO_PICK = { major: null, minor: null, format: null, style: null, rating: 0, year: '', tag: '' };
+const NO_PICK = { major: null, minor: null, format: null, style: null, rating: 0, year: '' };
 const NO_MINOR = '__none';   // 小分類が付いていない本
 const matchesPick = (b, f) => (!f.major || b.majorCategory === f.major) &&
   (!f.minor || (f.minor === NO_MINOR ? !(b.minorCategories || []).length : (b.minorCategories || []).includes(f.minor))) &&
   (!f.format || b.format === f.format) && (!f.style || b.style === f.style) &&
   (!f.rating || ratingOf(b) >= f.rating) &&
-  (!f.year || (b.status === 'done' && (b.endDate || '').startsWith(f.year))) &&
-  (!f.tag || (plusOf(b).tags || []).includes(f.tag));
+  (!f.year || (b.status === 'done' && (b.endDate || '').startsWith(f.year)));
 // いま選んでいる条件の名前（外すときに変える中身と組にする）
 function pickedList(){
   const major = majorFilter ? findMajor(majorFilter) : null;
@@ -1182,32 +1156,34 @@ function pickedList(){
   if(styleFilter) out.push([labelIn(STYLES, styleFilter), { style: null }]);
   if(shelfRating) out.push([labelIn(RATING_STEPS, shelfRating), { rating: 0 }]);
   if(shelfYear) out.push([shelfYear + '年に読了', { year: '' }]);
-  if(shelfTag) out.push(['#' + shelfTag, { tag: '' }]);
   return out;
 }
-const isOtherPick = p => 'rating' in p[1] || 'year' in p[1] || 'tag' in p[1];
-function v2RenderShelfTabs(){
-  const folders = allValues('folders');
-  if(shelfFolder && !folders.includes(shelfFolder)) shelfFolder = null;
-  renderShelfBank();
-  const picked = pickedList();
-  const all = !shelfFolder && !shelfAuthor && !picked.length && !statusFilter;
-  $('shelfTabs').innerHTML = [[null, 'すべて']].concat(folders.map(f => [f, f])).map(f =>
-    '<button type="button" data-folder="' + esc(f[0] || '') + '" class="' + ((f[0] === null ? all : shelfFolder === f[0]) ? 'on' : '') + '">' + esc(f[1]) + '</button>').join('') +
-    '<button type="button" data-more class="' + (picked.length ? 'on' : '') + '">絞り込み' + (picked.length ? ' ' + picked.length : '') + ' ▾</button>' +
-    (shelfAuthor ? '<button type="button" data-author-off class="on">著者：' + esc(shelfAuthor) + ' ×</button>' : '');
-  renderDrill();
+// いま効いている条件（状態も含める）。外すときに使う
+function activePicks(){
+  return (statusFilter ? [[statusLabelMap[statusFilter], null]] : []).concat(pickedList());
 }
-// いまのフォルダ・著者・状態・検索に当たる本（ジャンルなどを選ぶ前の母数）
+function v2RenderShelfTabs(){
+  renderShelfBank();
+  const picked = activePicks();
+  const all = !shelfAuthor && !picked.length;
+  $('shelfTabs').innerHTML = '<button type="button" data-all class="' + (all ? 'on' : '') + '">すべて</button>' +
+    '<button type="button" data-more aria-expanded="' + panelOpen + '" class="' + (picked.length || panelOpen ? 'on' : '') + '">絞り込み' + (picked.length ? ' ' + picked.length : '') + (panelOpen ? ' ▴' : ' ▾') + '</button>' +
+    (shelfAuthor ? '<button type="button" data-author-off class="on">著者：' + esc(shelfAuthor) + ' ×</button>' : '');
+  $('shelfPanel').hidden = !panelOpen;
+  if(panelOpen) renderDrill();
+  const box = $('shelfPicked');
+  box.hidden = panelOpen || !picked.length;
+  box.innerHTML = box.hidden ? '' : picked.map((p, i) => '<button type="button" class="drill-chip on" data-drop="' + i + '">' + esc(p[0]) + ' ×</button>').join('') +
+    '<button type="button" class="drill-chip" data-clear>すべて解除</button>';
+}
+// いまの著者・状態・検索に当たる本（ジャンルなどを選ぶ前の母数）
 function shelfBase(){
   const terms = searchQuery.trim() ? preparePhraseQuery(searchQuery).terms.map(f => f.str) : null;
   return books.filter(b => (!statusFilter || b.status === statusFilter) &&
-    (!shelfFolder || (plusOf(b).folders || []).includes(shelfFolder)) &&
     (!shelfAuthor || authorsOf(b).includes(shelfAuthor)) && (!terms || searchHit(b, terms).hit));
 }
-// 本棚の上：ジャンル → 小分類 → 書き方・判型 と、タップするたびに次の段が開く
+// 絞り込みの中身：ジャンル → 小分類 → 書き方・判型 と、タップするたびに次の段が開く
 function renderDrill(){
-  const box = $('shelfMoreBox');
   const base = shelfBase(), now = currentPick();
   const count = change => { const f = Object.assign({}, now, change); return base.filter(b => matchesPick(b, f)).length; };
   const chip = (attrs, label, n, on, color) => '<button type="button" class="drill-chip' + (on ? ' on' : '') + (color ? ' genre" style="--g:' + color : '') + '" ' + attrs + '>' +
@@ -1216,131 +1192,83 @@ function renderDrill(){
     const on = now[key] === o[0], n = count({ [key]: o[0] });
     return n || on ? chip('data-key="' + key + '" data-v="' + esc(o[0]) + '"', o[1], n, on, color) : '';
   }).join('');
-  const rows = [];
+  const row = (cls, html, color) => html ? '<div class="drill-row ' + cls + '"' + (color ? ' style="--g:' + color + '"' : '') + '>' + html + '</div>' : '';
+  let html = '<div class="panel-label">ジャンル</div>';
   const major = now.major ? findMajor(now.major) : null;
   if(!major){
-    const html = categories.map(c => {
+    html += row('', categories.map(c => {
       const n = count({ major: c.id, minor: null, format: null, style: null });
       return n ? chip('data-key="major" data-v="' + esc(c.id) + '"', c.label, n, false, genreColor(c.id)) : '';
-    }).join('');
-    if(html) rows.push(['', html]);
+    }).join('')) || '<div class="v2-sub">当てはまる本がありません</div>';
   } else {
     const color = genreColor(major.id);
     const minorName = now.minor === NO_MINOR ? '小分類なし' : now.minor ? (findMinor(major.id, now.minor) || {}).label || '小分類' : '';
-    rows.push(['', chip('data-crumb="all"', '‹ すべて', null, false) +
+    html += row('', chip('data-crumb="all"', '‹ ジャンル', null, false) +
       chip('data-crumb="major"', major.label, count({ minor: null, format: null, style: null }), !now.minor, color) +
-      (now.minor ? '<b>›</b>' + chip('data-crumb="minor"', minorName, count({ format: null, style: null }), true, color) : '')]);
+      (now.minor ? '<b>›</b>' + chip('data-crumb="minor"', minorName, count({ format: null, style: null }), true, color) : ''));
     const minors = now.minor ? '' : options('minor', major.minors.map(m => [m.id, m.label]).concat([[NO_MINOR, '小分類なし']]), color);
-    if(minors) rows.push(['next" style="--g:' + color, minors]);
+    if(minors) html += row('next', minors, color);
     else {
       const style = options('style', STYLES), format = options('format', FORMATS);
-      if(style) rows.push(['next" style="--g:' + color, '<small>書き方</small>' + style]);
-      if(format) rows.push(['next" style="--g:' + color, '<small>判型</small>' + format]);
+      html += row('next', style && '<small>書き方</small>' + style, color) + row('next', format && '<small>判型</small>' + format, color);
     }
   }
-  const others = pickedList().filter(isOtherPick);
-  if(others.length) rows.push(['', others.map((p, i) => chip('data-drop="' + i + '"', p[0] + ' ×', null, true)).join('') + chip('data-clear', 'すべて解除', null, false)]);
-  box.hidden = !rows.length;
-  box.innerHTML = rows.map(r => '<div class="drill-row ' + r[0] + '">' + r[1] + '</div>').join('');
+  const years = Array.from(new Set(doneList().map(b => (b.endDate || '').slice(0, 4)).filter(Boolean))).sort().reverse();
+  const rating = options('rating', RATING_STEPS), year = options('year', years.map(y => [y, y + '年']));
+  if(rating || year){
+    html += '<button type="button" class="panel-more" data-more2 aria-expanded="' + moreOpen + '">評価・読んだ年でも絞る ' + (moreOpen ? '▴' : '▾') + '</button>';
+    if(moreOpen) html += row('', rating && '<small>評価</small>' + rating) + row('', year && '<small>読んだ年</small>' + year);
+  }
+  html += '<button type="button" class="v2-btn fill panel-done" data-close>' + base.filter(b => matchesPick(b, now)).length + '冊を見る</button>';
+  $('shelfMoreBox').innerHTML = html;
 }
 // 絞り込みを全部やめる（ホームを押したとき・本棚で本棚タブを押し直したとき・「すべて」）
 function resetShelfFilters(){
   setPick(NO_PICK);
-  shelfFolder = null; shelfAuthor = ''; statusFilter = null; filterOpen = '';
+  shelfAuthor = ''; statusFilter = null; panelOpen = false; moreOpen = false;
   searchQuery = ''; listReturnScroll = null;
   $('searchInput').value = '';
   $('searchClearBtn').classList.remove('show');
 }
-// 絞り込みの画面：項目を押すと選択肢が開く。ジャンルは選ぶと、その中の小分類・判型・書き方が続けて出る
-function renderFilterSheet(){
-  const base = shelfBase();
-  const now = currentPick();
-  const count = change => { const f = Object.assign({}, now, change); return base.filter(b => matchesPick(b, f)).length; };
-  // 1冊も当たらない選択肢は出さない（選んでいるものは残す）
-  const chips = (key, options, extra) => {
-    const html = options.map(o => {
-      const on = now[key] === o[0];
-      const n = count(Object.assign({ [key]: o[0] }, extra));
-      return n || on ? '<button type="button" class="v2-chip' + (on ? ' on' : '') + '" data-key="' + key + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '<span class="n">' + n + '</span></button>' : '';
-    }).join('');
-    return html ? '<div class="v2-chips">' + html + '</div>' : '';
-  };
-  const group = (label, html) => html ? '<label class="v2-label">' + label + '</label>' + html : '';
-  const section = (id, title, picked, html) => {
-    if(!html) return '';
-    const open = filterOpen === id;
-    return '<div class="filter-sec' + (open ? ' open' : '') + '"><button type="button" class="filter-head" data-sec="' + id + '" aria-expanded="' + open + '"><b>' + title + '</b><span>' + esc(picked.filter(Boolean).join('・')) + '</span><i>' + (open ? '▴' : '▾') + '</i></button>' +
-      (open ? '<div class="filter-body">' + html + '</div>' : '') + '</div>';
-  };
-  const major = now.major ? findMajor(now.major) : null;
-  const genre = chips('major', categories.map(c => [c.id, c.label]), { minor: null, format: null, style: null }) +
-    (major ? '<div class="filter-sub">' + group('小分類', chips('minor', major.minors.map(m => [m.id, m.label]))) +
-      group('判型', chips('format', FORMATS)) + group('書き方', chips('style', STYLES)) + '</div>' : '');
-  const years = Array.from(new Set(doneList().map(b => (b.endDate || '').slice(0, 4)).filter(Boolean))).sort().reverse();
-  const shown = base.filter(b => matchesPick(b, now)).length;
-  const el = openSheet('絞り込み',
-    section('genre', 'ジャンル', pickedList().filter(p => !('rating' in p[1] || 'year' in p[1] || 'tag' in p[1])).map(p => p[0]), genre) +
-    section('rating', '評価', [now.rating && labelIn(RATING_STEPS, now.rating)], chips('rating', RATING_STEPS)) +
-    section('year', '読了した年', [now.year && now.year + '年'], chips('year', years.map(y => [y, y + '年']))) +
-    section('tag', 'タグ', [now.tag && '#' + now.tag], chips('tag', allValues('tags').map(t => [t, '#' + t]))) +
-    '<button type="button" class="v2-btn fill" data-done style="width:100%;margin-top:16px;padding:13px">' + shown + '冊を見る</button>' +
-    (pickedList().length ? '<button type="button" class="v2-btn quiet" data-clear style="width:100%;margin-top:10px">すべて解除</button>' : ''));
-  el.onclick = e => {
-    const t = e.target.closest('button');
-    if(!t) return;
-    const d = t.dataset;
-    if(t.hasAttribute('data-done')){ closeSheet(); $('screenList').scrollTop = 0; return; }
-    if(d.sec) filterOpen = filterOpen === d.sec ? '' : d.sec;
-    else {
-      if(t.hasAttribute('data-clear')) setPick(NO_PICK);
-      else {
-        const value = d.key === 'rating' ? Number(d.v) : d.v;
-        const next = currentPick();
-        next[d.key] = next[d.key] === value ? NO_PICK[d.key] : value;
-        if(d.key === 'major') next.minor = next.format = next.style = null;
-        setPick(next);
-      }
-      renderList();
-    }
-    const keep = el.scrollTop;
-    renderFilterSheet();
-    el.scrollTop = keep;
-  };
-}
 $('shelfTabs').addEventListener('click', e => {
   const t = e.target.closest('button');
   if(!t) return;
-  if(t.hasAttribute('data-more')){ filterOpen = ''; renderFilterSheet(); return; }
-  if(t.hasAttribute('data-author-off')) shelfAuthor = '';
-  else if(!t.dataset.folder) resetShelfFilters();
-  else shelfFolder = t.dataset.folder || null;
+  if(t.hasAttribute('data-more')){
+    panelOpen = !panelOpen;
+    if(panelOpen) $('screenList').scrollTop = 0;
+  } else if(t.hasAttribute('data-author-off')) shelfAuthor = '';
+  else resetShelfFilters();
   renderList();
 });
 $('shelfMoreBox').addEventListener('click', e => {
   const t = e.target.closest('button');
   if(!t) return;
   const d = t.dataset, next = currentPick();
-  if(t.hasAttribute('data-clear')) setPick(NO_PICK);
-  else if(d.drop !== undefined){
-    const p = pickedList().filter(isOtherPick)[Number(d.drop)];
-    if(p) setPick(Object.assign(next, p[1]));
-  } else if(d.crumb){
+  if(t.hasAttribute('data-close')) panelOpen = false;
+  else if(t.hasAttribute('data-more2')) moreOpen = !moreOpen;
+  else if(d.crumb){
     // 道しるべ：押した段まで戻る
     if(d.crumb === 'all') next.major = null;
     next.minor = next.format = next.style = null;
     setPick(next);
   } else if(d.key){
-    next[d.key] = next[d.key] === d.v ? null : d.v;
+    const value = d.key === 'rating' ? Number(d.v) : d.v;
+    next[d.key] = next[d.key] === value ? NO_PICK[d.key] : value;
     if(d.key === 'major') next.minor = next.format = next.style = null;
     setPick(next);
   }
   renderList();
 });
-$('selectFolderBtn').addEventListener('click', () => {
-  const ids = Array.from(selectedBookIds);
-  if(!ids.length) return;
-  exitSelectMode();
-  openChoiceSheet(ids, 'folders', ids.length + '冊をフォルダに入れる');
+$('shelfPicked').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if(!t) return;
+  if(t.hasAttribute('data-clear')){ setPick(NO_PICK); statusFilter = null; }
+  else {
+    const p = activePicks()[Number(t.dataset.drop)];
+    if(!p) return;
+    if(p[1]) setPick(Object.assign(currentPick(), p[1])); else statusFilter = null;
+  }
+  renderList();
 });
 
 /* ---------- 本体からの呼び出し ---------- */
@@ -1354,7 +1282,6 @@ function v2OnScreen(name){
 let wasSelecting = false;   // 選択中は束ねた本もばらして出す
 function v2OnSelectMode(on){
   document.querySelector('.phone').classList.toggle('selecting', on);
-  $('selectFolderBtn').disabled = !selectedBookIds.size;
   $('selectSeriesBtn').disabled = !selectedBookIds.size;
   if(wasSelecting !== on){ wasSelecting = on; if(document.getElementById('screenList').classList.contains('active')) renderList(); }
   renderMini();
