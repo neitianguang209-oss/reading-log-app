@@ -4,6 +4,7 @@
 // reading_log(2026-11-27 追加)は読書記録の表 reading_log_records(本1冊=1件)を
 //   この関数の中で「本ごと・項目ごと」に読み書きする。書き込みはアプリと同じ
 //   reading_log_apply を通り、直した項目だけが当たる。アプリは20秒以内に取り込む。
+// shikou_memo / hikigatari / asayomi(2026-11-27 追加)は読むだけ。
 // 許可する動作を絞ってある: じぶんタブは読むだけ、削除系は通さない。
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
@@ -15,6 +16,9 @@ const ALLOW: Record<string, string[]> = {
   shukatsu_api: ['load', 'save_es', 'add_log', 'update_log', 'request_es'],
   jibun_api: ['load'],
   reading_log: ['list', 'get', 'update', 'add'],
+  shikou_memo: ['list'],
+  hikigatari: ['list', 'get'],
+  asayomi: ['day', 'state'],
 };
 const H = { 'Content-Type': 'application/json; charset=utf-8' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: H });
@@ -171,6 +175,57 @@ async function readingLog(action: string, args: Any) {
   return { results, note: 'アプリを開いていれば20秒ほどで、閉じていれば次に開いたときに取り込まれます' };
 }
 
+/* ---------- 読むだけの3つ(思考メモ・ひきがたり・あさよみ) ---------- */
+const lim = (v: unknown, d: number, max: number) => Math.min(max, Math.max(1, Number(v) || d));
+async function pick(q: Any) { const { data, error } = await q; if (error) throw new Error(error.message); return data || []; }
+
+async function shikouMemo(args: Any) {
+  const tags = await pick(db.from('shikou_memo_records').select('id,data').eq('kind', 'tag').eq('deleted', false).limit(500));
+  const name = new Map(tags.map((t: Any) => [t.id, t.data?.name || '']));
+  const rows = await pick(db.from('shikou_memo_records').select('id,data').eq('kind', 'note').eq('deleted', false).limit(10000));
+  const q = fold(args.q);
+  const list = rows.map((r: Any) => ({ id: r.id, dateKey: r.data?.dateKey || '', createdAt: r.data?.createdAt || '', body: r.data?.body || '', tags: (r.data?.tagIds || []).map((i: string) => name.get(i) || i) }))
+    .filter((n: Any) => (!q || fold(n.body).includes(q)) && (!args.from || n.dateKey >= args.from) && (!args.to || n.dateKey <= args.to) && (!args.tag || n.tags.includes(args.tag)))
+    .sort((a: Any, b: Any) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return { total: list.length, notes: list.slice(0, lim(args.limit, 50, 500)), tags: Array.from(name.values()) };
+}
+
+async function hikigatari(action: string, args: Any) {
+  const head = (id: string, d: Any) => ({ id, title: d.title || '', artist: d.artist || '', key: d.sheet?.key ?? null, bpm: d.sheet?.bpm ?? d.tempo ?? null, fav: !!d.fav, openCount: d.openCount || 0, openedAt: d.openedAt || null, createdAt: d.createdAt || null, source: d.source || '', sourceUrl: d.sourceUrl || '' });
+  if (action === 'get') {
+    const rows = await pick(db.from('hikigatari_songs').select('id,data').eq('id', String(args.id || '')).eq('deleted', false).limit(1));
+    if (!rows.length) throw new Error('その id の曲はありません');
+    const d = rows[0].data || {};
+    // 取り込んだ譜面の本文(歌詞)は返さない。自分で入力した譜面だけ本文つき
+    return { song: { ...head(rows[0].id, d), ...(d.source === 'manual' ? { text: d.sheet?.text || '' } : {}) } };
+  }
+  const rows = await pick(db.from('hikigatari_songs').select('id,data').eq('deleted', false).limit(5000));
+  const q = fold(args.q);
+  const list = rows.map((r: Any) => head(r.id, r.data || {}))
+    .filter((s: Any) => !q || fold(s.title).includes(q) || fold(s.artist).includes(q))
+    .sort((a: Any, b: Any) => String(b.openedAt || b.createdAt || '').localeCompare(String(a.openedAt || a.createdAt || '')));
+  return { total: list.length, songs: list.slice(0, lim(args.limit, 200, 1000)) };
+}
+
+async function asayomi(action: string, args: Any) {
+  if (action === 'state') {
+    let query = db.from('asayomi_state').select('id,data,updated_at').eq('deleted', false);
+    const prefix = String(args.prefix || '').replace(/[^a-z]/gi, '');
+    if (prefix) query = query.like('id', prefix + ':%');
+    const rows = await pick(query.order('updated_at', { ascending: false }).limit(lim(args.limit, 100, 1000)));
+    return { records: rows };
+  }
+  const kind = String(args.kind || 'news');
+  if (!['news', 'trivia', 'manner', 'study'].includes(kind)) throw new Error('kind は news / trivia / manner / study');
+  let date = String(args.date || '');
+  if (!date) {
+    const last = await pick(db.from('asayomi_items').select('date').eq('kind', kind).order('date', { ascending: false }).limit(1));
+    date = last[0]?.date || '';
+  }
+  const items = await pick(db.from('asayomi_items').select('n,data').eq('kind', kind).eq('date', date).order('n'));
+  return { kind, date, items };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const key = (req.headers.get('x-kb-key') || '').trim();
@@ -183,9 +238,12 @@ Deno.serve(async (req) => {
   if (!ALLOW[fn].includes(action)) return json({ error: `${fn} で使える action: ${ALLOW[fn].join(' / ')}` }, 400);
   const args = b.args ?? {};
 
-  if (fn === 'reading_log') {
+  if (['reading_log', 'shikou_memo', 'hikigatari', 'asayomi'].includes(fn)) {
     if (!(await keyOk(key))) return json({ error: 'bad key' }, 401);
-    try { return json(await readingLog(action, args)); }
+    try {
+      return json(fn === 'reading_log' ? await readingLog(action, args) : fn === 'shikou_memo' ? await shikouMemo(args)
+        : fn === 'hikigatari' ? await hikigatari(action, args) : await asayomi(action, args));
+    }
     catch (e) { return json({ error: (e as Error).message }, 400); }
   }
 
