@@ -7,12 +7,14 @@
    控えを使う(network-first)。以前PWAで「古い版がキャッシュに残り続けて
    更新が届かない」事故があったため、本体は必ず新しい方を優先する。
    アイコンなど変わらないものは控えを先に使う(cache-first)。 */
-const CACHE_NAME = 'reading-log-v14';
+const CACHE_NAME = 'reading-log-v15';
 const FONT_CACHE = 'reading-log-fonts';   // 書体は版を上げても消さない
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './v2.css',
+  './v2.js',
   './kanji-yomi.js',   // フレーズ検索の漢字の読み(変わらないので控えを使う)
   './icons/icon-192.png?v=4',
   './icons/icon-512.png?v=4',
@@ -61,6 +63,20 @@ self.addEventListener('fetch', event => {
   // 別のサイト(Firebase・書誌検索・表紙画像など)には手を出さない。
   // オフラインのときは普通に失敗させ、アプリ側のオフライン処理に任せる。
   if(url.origin !== self.location.origin) return;
+
+  // v2 の部品も本体と同じく「まずネット」（本体と版がずれないように）
+  if(url.pathname.endsWith('/v2.js') || url.pathname.endsWith('/v2.css')){
+    event.respondWith(
+      fetch(req).then(res => {
+        if(res && res.ok){
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
 
   // 画面遷移とアプリ本体は「まずネット、だめなら控え」
   if(req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html')){

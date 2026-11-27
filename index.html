@@ -8,14 +8,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=4">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
-<meta name="theme-color" content="#F3EDE1">
-<!-- 見出し・書名の明朝と英字のセリフ。読み込みを待たずに画面を出す
-     (print→all の切り替え)。届かないときは端末の明朝で表示される -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Shippori+Mincho:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<meta name="theme-color" content="#101211">
 <meta name="description" content="読んだ本と、そのとき感じたことを残しておく個人用の読書記録">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="本棚">
@@ -1386,6 +1381,16 @@
   .ocr-status.ng{ color:var(--danger); }
   .ocr-status:empty{ display:none; }
 </style>
+<link rel="stylesheet" href="v2.css">
+<script>
+  /* 画面が出る前にテーマを決める（白く光らないように） */
+  (function(){
+    var t = 'dark';
+    try{ t = (JSON.parse(localStorage.getItem('reading-log-settings') || '{}').theme) || 'dark'; }catch(e){}
+    if(t === 'system') t = window.matchMedia && !matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 </head>
 <body>
 
@@ -1429,12 +1434,17 @@
     </div>
   </div>
 
+  <!-- 画面：ホーム -->
+  <div class="app-screen" id="screenHome">
+    <div class="v2-page" id="homeBody"></div>
+  </div>
+
   <!-- =====================================================
        画面1：一覧
   ===================================================== -->
   <div class="app-screen" id="screenList">
     <div class="toolbar">
-      <button class="icon-action" id="menuBtn" title="メニュー" type="button">
+      <button class="icon-action" id="menuBtn" title="設定" type="button" style="visibility:hidden">
         <svg viewBox="0 0 24 24"><path d="M3.5 6.5h17"/><path d="M3.5 12h17"/><path d="M3.5 17.5h17"/></svg>
       </button>
       <div class="toolbar-spacer"></div>
@@ -1452,6 +1462,8 @@
         <input type="text" id="searchInput" class="search-input" placeholder="タイトル・著者・付箋のフレーズで探す" enterkeyhint="search" autocomplete="off">
         <button type="button" class="search-clear" id="searchClearBtn" aria-label="検索をやめる">×</button>
       </div>
+      <div class="shelf-tabs" id="shelfTabs"></div>
+      <div class="shelf-more" id="shelfMoreBox" hidden></div>
       <div class="filter-tabs" id="filterTabs">
         <div class="filter-chip" data-status="done">読了</div>
         <div class="filter-chip" data-status="reading">読書中</div>
@@ -1486,6 +1498,7 @@
       <p class="select-count" id="selectCount"></p>
       <div class="select-bar-buttons">
         <button class="save-btn secondary" id="selectCancelBtn" type="button">キャンセル</button>
+        <button class="save-btn secondary" id="selectFolderBtn" type="button">フォルダ</button>
         <button class="save-btn danger-fill" id="selectDeleteBtn" type="button">削除</button>
       </div>
     </div>
@@ -1506,7 +1519,15 @@
        画面1.5：統計
   ===================================================== -->
   <div class="app-screen" id="screenStats">
-    <div class="stats-body">
+    <div class="rec-tabs" id="recTabs">
+      <button type="button" data-rec="calendar">カレンダー</button>
+      <button type="button" data-rec="summary">まとめ</button>
+      <button type="button" data-rec="bank">通帳</button>
+      <button type="button" data-rec="memos">メモ</button>
+      <button type="button" data-rec="analysis">分析</button>
+    </div>
+    <div class="v2-page" id="recBody" style="padding-top:14px"></div>
+    <div class="stats-body" id="recAnalysis" hidden>
       <div class="year-nav">
         <button class="year-arrow" id="yearPrevBtn" title="前の年" type="button">
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
@@ -1521,17 +1542,53 @@
     </div>
   </div>
 
-  <!-- 下部タブバー(本棚/統計画面でのみ表示) -->
+  <!-- 画面：設定 -->
+  <div class="app-screen" id="screenSettings">
+    <div class="v2-page">
+      <div class="v2-head"><h1>設定</h1></div>
+      <div id="settingsV2"></div>
+      <div class="v2-sec"><h2>分類・読み取り</h2></div>
+        <button class="menu-action-btn" id="editCategoriesBtn" type="button">大分類・小分類を編集する</button>
+        <button class="menu-action-btn" id="ocrSetupMenuBtn" type="button">写真から引用・AI でフレーズ検索（Gemini の設定）</button>
+        <div class="v2-sec"><h2>データ管理</h2></div>
+        <button class="menu-action-btn" id="exportBtn" type="button">JSONファイルに書き出す</button>
+        <button class="menu-action-btn" id="importBtn" type="button">JSONファイルから読み込む</button>
+        <input type="file" id="importFileInput" accept="application/json">
+        <p class="field-note">読み込むと、現在の記録はすべて置き換えられます。書き出したファイルは大切に保管してください。</p>
+        <p class="field-note" id="storageInfo" style="margin-top:6px;"></p>
+        <button class="menu-action-btn" id="preV2Btn" type="button" style="margin-top:10px;">更新前（2026年11月）の控えを書き出す</button>
+        <hr class="divider" style="margin:16px 0;">
+        <p class="field-note" id="loggedInAs" style="margin:0 0 14px;"></p>
+        <button class="menu-action-btn" id="logoutBtn" type="button">ログアウトする</button>
+    </div>
+  </div>
+
+  <!-- 下部タブバー -->
   <div class="tab-bar" id="tabBar">
-    <button class="tab-bar-btn active" data-tab="List" type="button" title="本棚">
-      <svg viewBox="0 0 24 24" class="filled"><path d="M4 5.5C4 4.67 4.67 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z"/><path d="M20 5.5C20 4.67 19.33 4 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5v-13Z"/></svg>
+    <button class="tab-bar-btn" data-tab="Home" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1Z"/></svg><span>ホーム</span>
     </button>
-    <button class="tab-bar-btn" data-tab="Stats" type="button" title="統計">
-      <svg viewBox="0 0 24 24" class="filled"><rect x="3.2" y="10" width="4" height="10" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16.8" y="13" width="4" height="7" rx="1"/></svg>
+    <button class="tab-bar-btn" data-tab="List" type="button" title="本棚">
+      <svg viewBox="0 0 24 24" class="filled"><path d="M4 5.5C4 4.67 4.67 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z"/><path d="M20 5.5C20 4.67 19.33 4 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5v-13Z"/></svg><span>本棚</span>
+    </button>
+    <button class="tab-bar-btn" data-tab="Stats" type="button" title="記録">
+      <svg viewBox="0 0 24 24" class="filled"><rect x="3.2" y="10" width="4" height="10" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16.8" y="13" width="4" height="7" rx="1"/></svg><span>記録</span>
     </button>
     <button class="tab-bar-btn" data-tab="Settings" type="button" title="設定">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.47.97Z"/></svg>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.47.97Z"/></svg><span>設定</span>
     </button>
+  </div>
+  <button class="fab v2-fab" id="v2Fab" type="button" aria-label="追加・記録する">＋</button>
+  <div class="mini-reading" id="miniReading"></div>
+  <div class="reading-overlay" id="readingOverlay"></div>
+  <div class="modal-overlay" id="v2Sheet">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <span class="modal-title" id="v2SheetTitle"></span>
+        <button class="modal-close" id="v2SheetClose" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-list" id="v2SheetBody"></div>
+    </div>
   </div>
 
   <!-- =====================================================
@@ -1539,10 +1596,11 @@
   ===================================================== -->
   <div class="app-screen" id="screenDetail">
     <div class="toolbar sticky-bar" id="detailToolbar">
-      <button class="icon-action" onclick="goToList()" title="戻る" type="button">
+      <button class="icon-action" onclick="backFromDetail()" title="戻る" type="button">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="toolbar-title" id="detailToolbarTitle"></div>
+      <button class="icon-action d-fav" id="detailFavBtn" title="お気に入り" type="button">☆</button>
       <button class="icon-action" id="detailEditIconBtn" title="編集" type="button">
         <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       </button>
@@ -1861,29 +1919,6 @@
     </div>
   </div>
 
-  <!-- データのバックアップ（書き出し・読み込み） -->
-  <div class="modal-overlay" id="dataMenuOverlay">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <span class="modal-title">設定</span>
-        <button class="modal-close" id="dataMenuClose" type="button">×</button>
-      </div>
-      <div class="modal-list">
-        <button class="menu-action-btn" id="editCategoriesBtn" type="button">大分類・小分類を編集する</button>
-        <button class="menu-action-btn" id="ocrSetupMenuBtn" type="button">写真から引用・AI でフレーズ検索（Gemini の設定）</button>
-        <hr class="divider" style="margin:16px 0;">
-        <button class="menu-action-btn" id="exportBtn" type="button">JSONファイルに書き出す</button>
-        <button class="menu-action-btn" id="importBtn" type="button">JSONファイルから読み込む</button>
-        <input type="file" id="importFileInput" accept="application/json">
-        <p class="field-note">読み込むと、現在の記録はすべて置き換えられます。書き出したファイルは大切に保管してください。</p>
-        <p class="field-note" id="storageInfo" style="margin-top:6px;"></p>
-        <hr class="divider" style="margin:16px 0;">
-        <p class="field-note" id="loggedInAs" style="margin:0 0 14px;"></p>
-        <button class="menu-action-btn" id="logoutBtn" type="button">ログアウトする</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 大分類・小分類の編集（ボトムシート） -->
   <div class="modal-overlay" id="categoryEditOverlay">
     <div class="modal-sheet">
@@ -2078,6 +2113,7 @@
       if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // 手元の試験データで本番の控えを上書きしない
       if(!coversHydrated && !coverDbFailed) return;  // 表紙を戻す前は送らない（表紙の抜けた控えで上書きしない）
       const payload = { books: books.map(toStoredBook), goals: goals, categories: categories };
+      try{ const inbox = JSON.parse(localStorage.getItem('reading-log-inbox') || '[]'); if(inbox.length) payload.inbox = inbox; }catch(e){}
       const json = JSON.stringify(payload);
       if(json === lastBackupJson) return;            // 変化が無ければ送らない
       const res = await fetch(BACKUP_URL, {
@@ -2641,7 +2677,7 @@
         emotions: Array.isArray(m.emotions) ? m.emotions : [], insight: m.insight || '',
         storyId: m.storyId || '',
         section: MEMO_SECTIONS.some(s => s[0] && s[0] === m.section) ? m.section : ''
-      })),
+      })).map((m, i) => raw.memos[i].fav ? Object.assign(m, { fav: true }) : m),
       impressions: (Array.isArray(raw.impressions) && raw.impressions.length)
         ? raw.impressions
         : (raw.impression ? [{ date: '', text: raw.impression }] : []),
@@ -2672,6 +2708,8 @@
       })),
       createdAt: raw.createdAt || null
     };
+    // v2 で足した項目（定価・読書時間・メモ・タグなど）は、そのまま持ち回る
+    if(raw.plus && typeof raw.plus === 'object') b.plus = raw.plus;
     // 付箋を各話に結びつけるための固定id。無ければ一度だけ振って保存し直す
     b.stories.forEach(st => { if(!st.id){ st.id = genCatId('s'); changed = true; } });
     /* 「どんな話か」の欄は廃止した。そこに書いてあった文章は感想のつもりで
@@ -2886,6 +2924,13 @@
     return true;
   }
 
+  // 画面を新しくする前の記録を、移行処理が触る前の形で一度だけ端末に控える
+  try{
+    if(!localStorage.getItem('reading-log-pre-v2')){
+      const rawBefore = localStorage.getItem(STORAGE_KEY);
+      if(rawBefore && rawBefore !== '[]') localStorage.setItem('reading-log-pre-v2', rawBefore);
+    }
+  }catch(e){ console.warn('更新前の控えを取れませんでした', e); }
   let categories = loadCategories();
   let categoryMoves = loadCategoryMoves();
   if(migrateCategories()) saveCategories();
@@ -2950,7 +2995,9 @@
     pendingLaunchAction = null;
     history.replaceState(null, '', location.pathname);   // 次に開いたときに繰り返さない
     if(action === 'new') setTimeout(openFormNew, 0);
-    if(action === 'stats') setTimeout(() => showScreen('Stats'), 0);
+    if(action === 'stats') setTimeout(() => openRecord(), 0);
+    if(action === 'read') setTimeout(() => activeSession ? openReading() : openStartSheet(), 0);
+    if(action === 'memo') setTimeout(() => openMemoSheet({}), 0);
   }
   function showScreen(name){
     // 編集画面から離れるときは、どんな経路でも(戻る・ログイン画面への切り替えなど)先に書き込む
@@ -2967,13 +3014,14 @@
     screenEl.classList.add('active');
     screenEl.scrollTop = 0;
     const tabBar = document.getElementById('tabBar');
-    const isTabScreen = (name === 'List' || name === 'Stats');
+    const isTabScreen = /^(Home|List|Stats|Settings)$/.test(name);
     tabBar.classList.toggle('show', isTabScreen);
     if(isTabScreen){
       document.querySelectorAll('.tab-bar-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === name));
     }
     window.scrollTo(0, 0);
-    if(name === 'List') runLaunchAction();
+    if(typeof v2OnScreen === 'function') v2OnScreen(name);
+    if(name === 'List' || name === 'Home') runLaunchAction();
   }
   function goToList(){
     renderList();
@@ -3049,6 +3097,7 @@
     card.innerHTML =
       '<div class="cover-slot"><div class="book-cover" style="' + coverBgStyle(b) + '">' +
         buildCoverInnerHTML(b) + buildCoverBadgesHTML(b) +
+        ((b.status === 'reading' || b.status === 'stay') && settings.showPages && progressOf(b) ? '<span class="shelf-progress"><i style="width:' + progressOf(b).pct + '%"></i></span>' : '') +
         '<span class="select-check"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>' +
       '</div></div>' +
       '<div class="shelf-board"></div>' +
@@ -3173,7 +3222,11 @@
     ['各話の感想', b => (b.stories || []).reduce((a, st) => a.concat([st.title, st.impression]), [])],
     ['人物メモ', b => (b.characters || []).reduce((a, c) => a.concat([c.name, c.profile, c.reason]), [])],
     ['次にやりたいこと', b => [b.nextAction]],
-    ['おすすめのひとこと', b => [b.recommend]]
+    ['おすすめのひとこと', b => [b.recommend]],
+    ['メモ', b => ((b.plus && b.plus.notes) || []).map(n => n.body)],
+    ['タグ', b => ((b.plus && b.plus.tags) || []).concat(((b.plus && b.plus.notes) || []).reduce((a, n) => a.concat(n.tags || []), []))],
+    ['フォルダ', b => (b.plus && b.plus.folders) || []],
+    ['分類', b => { const m = b.majorCategory && findMajor(b.majorCategory); return m ? [m.label].concat((b.minorCategories || []).map(id => (findMinor(b.majorCategory, id) || {}).label)) : []; }]
   ];
   // 空白で区切った言葉は、それぞれが本のどこかに入っていれば一致とする
   function searchHit(b, terms){
@@ -3192,7 +3245,8 @@
     return { hit: true, where };
   }
   function bookPassesFilters(b){
-    return (!statusFilter || b.status === statusFilter) &&
+    return (typeof v2ShelfFilter !== 'function' || v2ShelfFilter(b)) &&
+      (!statusFilter || b.status === statusFilter) &&
       (!majorFilter || b.majorCategory === majorFilter) &&
       (!minorFilter || (b.minorCategories || []).includes(minorFilter)) &&
       (!formatFilter || b.format === formatFilter) &&
@@ -3552,6 +3606,7 @@
         add('character', 'profile', who + '（どんな人物か）', c.profile, 'character:' + i);
         add('character', 'reason', who + '（印象に残った理由）', c.reason, 'character:' + i);
       });
+      ((b.plus && b.plus.notes) || []).forEach(n => add('insight', 'body', 'メモ（' + noteTypeLabel(n.type) + '）', n.body, 'note:' + n.id, { page: n.page ? String(n.page) : '' }));
       add('kikkake', 'text', 'きっかけ・期待', b.kikkake, 'kikkake');
       add('next', 'text', '次にやりたいこと', b.nextAction, 'next');
       add('next', 'text', 'おすすめのひとこと', b.recommend, 'recommend');
@@ -3920,6 +3975,7 @@
     if(b) renderDetailBody(b);
   }
   function renderList(){
+    v2RenderShelfTabs();
     renderFilterTabs();
     const wrap = document.getElementById('shelfWrap');
     const isSearching = searchQuery.trim() !== '';
@@ -3970,7 +4026,7 @@
     grid.className = 'shelf-grid';
     // 「22冊・新しい順」のように、見えている冊数と並び順を添える
     const sortName = (SORT_OPTIONS.find(o => o[0] === sortOrder) || ['', ''])[1];
-    const narrowed = isSearching || statusFilter || majorFilter || minorFilter || formatFilter || styleFilter;
+    const narrowed = isSearching || v2ShelfNarrowed() || statusFilter || majorFilter || minorFilter || formatFilter || styleFilter;
     const metaEl = document.getElementById('shelfMeta');
     metaEl.innerHTML = (narrowed ? '該当 <b>' + filtered.length + '冊</b>' : '全 <b>' + filtered.length + '冊</b>') +
       ' ・ <b>' + escapeHTML(sortName) + '</b>';
@@ -4063,28 +4119,28 @@
 
     let svg = '<svg class="chart-svg" viewBox="0 0 ' + CHART_W + ' ' + H + '" role="img">';
     // 最大値位置の横グリッド線1本のみ
-    svg += '<line x1="' + padL + '" y1="' + padT + '" x2="' + (CHART_W - padR) + '" y2="' + padT + '" stroke="rgba(90,70,50,.22)" stroke-width="0.5"/>';
-    svg += '<text x="' + (padL - 6) + '" y="' + (padT + 4) + '" text-anchor="end" font-size="12" fill="#9A8F82">' + barMax + '</text>';
-    svg += '<text x="' + (padL - 6) + '" y="' + (padT + plotH + 4) + '" text-anchor="end" font-size="12" fill="#9A8F82">0</text>';
+    svg += '<line x1="' + padL + '" y1="' + padT + '" x2="' + (CHART_W - padR) + '" y2="' + padT + '" style="stroke:var(--line-strong)" stroke-width="0.5"/>';
+    svg += '<text x="' + (padL - 6) + '" y="' + (padT + 4) + '" text-anchor="end" font-size="12" style="fill:var(--ink-faint)">' + barMax + '</text>';
+    svg += '<text x="' + (padL - 6) + '" y="' + (padT + plotH + 4) + '" text-anchor="end" font-size="12" style="fill:var(--ink-faint)">0</text>';
     months.forEach((m, i) => {
       const cx = padL + colW * i + colW / 2;
       if(values[i] > 0){
         const barH = plotH - (y(values[i]) - padT);
-        svg += '<rect x="' + (cx - barW / 2) + '" y="' + y(values[i]) + '" width="' + barW + '" height="' + barH + '" rx="1.5" fill="#2F5A4F"/>';
+        svg += '<rect x="' + (cx - barW / 2) + '" y="' + y(values[i]) + '" width="' + barW + '" height="' + barH + '" rx="1.5" style="fill:var(--accent)"/>';
       }
       const showLabel = months.length <= 7 || i % 2 === 0 || i === months.length - 1;
       if(showLabel){
-        svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="' + (months.length > 7 ? 11 : 12) + '" fill="#9A8F82">' + m.label + '</text>';
+        svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="' + (months.length > 7 ? 11 : 12) + '" style="fill:var(--ink-faint)">' + m.label + '</text>';
       }
     });
     const points = cumulative.map((v, i) => (padL + colW * i + colW / 2) + ',' + yCum(v));
-    svg += '<polyline points="' + points.join(' ') + '" fill="none" stroke="#C9A45B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
+    svg += '<polyline points="' + points.join(' ') + '" fill="none" style="stroke:var(--ochre)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
     cumulative.forEach((v, i) => {
-      svg += '<circle cx="' + (padL + colW * i + colW / 2) + '" cy="' + yCum(v) + '" r="2.8" fill="#FBF8F1" stroke="#C9A45B" stroke-width="1.6"/>';
+      svg += '<circle cx="' + (padL + colW * i + colW / 2) + '" cy="' + yCum(v) + '" r="2.8" style="fill:var(--surface);stroke:var(--ochre)" stroke-width="1.6"/>';
     });
     return svg + '</svg>';
   }
-  const DONUT_COLORS = ['#2F5A4F', '#5F8274', '#9AB3A7', '#C9A45B', '#DDC795', '#B3A898'];
+  const DONUT_COLORS = ['var(--d1)', 'var(--d2)', 'var(--d3)', 'var(--d4)', 'var(--d5)', 'var(--d6)'];
   function donutSVG(segments, total, centerText){
     const size = 150, stroke = 34, r = (size - stroke) / 2, c = size / 2;
     const circ = 2 * Math.PI * r;
@@ -4479,6 +4535,7 @@
   }
 
   function renderStats(){
+    renderRecord();
     // 年ナビ・年間ピルの状態を反映
     document.getElementById('yearLabel').textContent = statsRange === 'total' ? '全期間' : statsYear + '年';
     document.getElementById('yearPrevBtn').disabled = (statsRange === 'total');
@@ -4637,6 +4694,7 @@
         '<div class="memo-top-compact">' +
           whereHTML +
           dateHTML +
+          '<button type="button" class="note-star' + (memo.fav ? ' on' : '') + '" data-memo-star="' + index + '" aria-label="お気に入り">' + (memo.fav ? '★' : '☆') + '</button>' +
         '</div>' +
         (storyText ? '<div class="memo-story-tag">' + escapeHTML(storyText) + '</div>' : '') +
         '<div class="memo-quote">' + (memo.quote ? findTextHTML(memo.quote) : '（引用未入力）') + '</div>' +
@@ -4778,7 +4836,7 @@
      表紙・書名・著者・評価・ジャンル・ひとことを、生成りの紙に並べた1枚（1080×1350）にする。
      スマホでは共有メニュー（LINE など）へ渡し、使えないパソコンでは画像を保存して紹介文をコピーする。
      付箋や感想は入れない（人に見せる前提なので、自分のメモは出さない）。 */
-  const CARD_SERIF = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif';
+  const CARD_SERIF = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif';
   const CARD_SANS = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif';
   function loadImageForCanvas(src){
     return new Promise(resolve => {
@@ -5090,7 +5148,8 @@
   }
   function renderDetailBody(b){
     const el = document.getElementById('detailBody');
-    let html = '';
+    let html = v2DetailTop(b);
+    const baseLength = html.length;
 
     // 分類・判型と書き方・読んだ期間は、図書カードのように1枚にまとめて見せる
     const specRows = buildSpecRows(b);
@@ -5190,8 +5249,8 @@
       });
       html += '</div>';
     }
-    if(!html){
-      html = '<div class="empty-state">まだ詳しい記録がありません。<br>編集してメモを追加しましょう。</div>';
+    if(html.length === baseLength){
+      html += '<div class="empty-state">まだ詳しい記録がありません。<br>編集してメモを追加しましょう。</div>';
     }
     el.innerHTML = html;
 
@@ -5235,6 +5294,13 @@
     if(connCardEl){
       connCardEl.addEventListener('click', () => openDetail(connCardEl.dataset.connId));
     }
+    el.querySelectorAll('[data-memo-star]').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation();
+      toggleStar('sticky|' + b.id + '|' + btn.dataset.memoStar);
+      const on = !!b.memos[+btn.dataset.memoStar].fav;
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? '★' : '☆';
+    }));
     el.querySelectorAll('.memo-grid .memo-card.compact').forEach(card => {
       card.addEventListener('click', () => card.classList.toggle('expanded'));
     });
@@ -5288,10 +5354,20 @@
     publisherEl.style.display = b.publisher ? 'block' : 'none';
     document.getElementById('detailStatusChip').textContent = statusLabelMap[b.status];
     renderDetailBody(b);
+    v2SyncDetailChrome(b);
+  }
+  let detailReturn = 'List';   // 詳細を開く前にいた画面（戻るボタンの行き先）
+  function backFromDetail(){
+    if(detailReturn === 'Home') goHome();
+    else if(detailReturn === 'Stats') openRecord();
+    else goToList();
   }
   function openDetail(id){
     const b = books.find(x => x.id === id);
     if(!b) return;
+    const from = document.querySelector('.app-screen.active');
+    const fromName = from ? from.id.replace('screen', '') : '';
+    if(/^(Home|List|Stats)$/.test(fromName)) detailReturn = fromName;
     if(document.getElementById('screenList').classList.contains('active')){
       listReturnScroll = document.getElementById('screenList').scrollTop;
     }
@@ -5742,6 +5818,7 @@
     const selected = new Set((memo && memo.emotions) || []);
     const section = (memo && memo.section) || '';
     if(section) card.classList.add('sec-extra');
+    if(memo && memo.fav) card.dataset.fav = '1';
     card.innerHTML =
       '<div class="memo-top">' +
         '<div class="page-field where-field' + (section ? ' extra' : '') + '">' +
@@ -5858,7 +5935,7 @@
   }
   function gatherMemos(){
     const storyIds = new Set(currentFormStories().map(st => st.id));
-    return Array.from(document.querySelectorAll('#memoList .memo-card')).map(card => ({
+    return Array.from(document.querySelectorAll('#memoList .memo-card')).map(card => Object.assign(card.dataset.fav ? { fav: true } : {}, {
       // 削除した話を指したままの付箋は「話の指定なし」に戻す
       storyId: storyIds.has(card.querySelector('.memo-story-row').dataset.storyId) ? card.querySelector('.memo-story-row').dataset.storyId : '',
       page: card.querySelector('.page-field input').value,
@@ -5927,6 +6004,7 @@
   function buildFormImpressionCard(impression){
     const card = document.createElement('div');
     card.className = 'memo-card impression-card';
+    if(impression && impression.fav) card.dataset.fav = '1';
     card.innerHTML =
       '<div class="memo-top">' +
         '<span class="impression-index-label"></span>' +
@@ -5949,7 +6027,7 @@
     renumberImpressions();
   }
   function gatherImpressions(){
-    return Array.from(document.querySelectorAll('#impressionList .impression-card')).map(card => ({
+    return Array.from(document.querySelectorAll('#impressionList .impression-card')).map(card => Object.assign(card.dataset.fav ? { fav: true } : {}, {
       date: card.querySelector('.memo-date-input').value,
       text: card.querySelector('textarea').value.trim()
     })).filter(imp => imp.text || imp.date);
@@ -6483,7 +6561,7 @@
     if(editingBookId){
       const idx = books.findIndex(b => b.id === editingBookId);
       const prev = idx >= 0 ? books[idx] : null;   // 他の端末で消された場合は作り直す
-      savedBook = Object.assign({}, data, {
+      savedBook = Object.assign({}, data, prev && prev.plus ? { plus: prev.plus } : {}, {
         id: editingBookId,
         coverColorIndex: prev ? prev.coverColorIndex : Math.floor(Math.random() * palette.length),
         createdAt: prev ? prev.createdAt : Date.now(),
@@ -6504,6 +6582,7 @@
     }
     saveBooks();   // ← ここでローカル永続化
     cloudSetBook(savedBook);   // ← クラウドにも反映（他端末に同期）
+    if(typeof autoFillBookInfo === 'function' && !(savedBook.plus && savedBook.plus.totalPages)) setTimeout(autoFillBookInfo, 8000);   // 定価・ページ数を自動で調べる
     return savedBook;
   }
 
@@ -6739,14 +6818,10 @@
     const btn = e.target.closest('.tab-bar-btn');
     if(!btn) return;
     const tab = btn.dataset.tab;
-    if(tab === 'Stats'){
-      renderStats();
-      showScreen('Stats');
-    } else if(tab === 'Settings'){
-      openDataMenu();
-    } else {
-      goToList();
-    }
+    if(tab === 'Stats') openRecord();
+    else if(tab === 'Settings') openDataMenu();
+    else if(tab === 'Home') goHome();
+    else goToList();
   });
   document.getElementById('fabAdd').addEventListener('click', openFormNew);
   document.getElementById('detailEditIconBtn').addEventListener('click', () => openFormEdit(books.find(x => x.id === currentDetailId)));
@@ -6782,6 +6857,7 @@
     const delBtn = document.getElementById('selectDeleteBtn');
     delBtn.disabled = n === 0;
     delBtn.textContent = n ? n + '冊を削除' : '削除';
+    v2OnSelectMode(selectMode);
   }
   function attachBookCardPress(card, id){
     let timer = null, startX = 0, startY = 0, longPressed = false;
@@ -6857,7 +6933,6 @@
   /* =========================================================
      12. データのバックアップ（書き出し・読み込み）
   ========================================================= */
-  const dataMenuOverlay = document.getElementById('dataMenuOverlay');
   const importFileInput = document.getElementById('importFileInput');
 
   function refreshDataMenuAuthUI(){
@@ -6885,11 +6960,13 @@
     el.textContent = 'この端末の保存：文章 ' + (textKB >= 1024 ? (textKB / 1024).toFixed(1) + 'MB' : textKB + 'KB') +
       '・表紙 ' + coverCount + '冊' + (where ? '（' + where + '）' : '');
   }
-  function openDataMenu(){ refreshDataMenuAuthUI(); refreshStorageInfo(); dataMenuOverlay.classList.add('show'); }
-  function closeDataMenu(){ dataMenuOverlay.classList.remove('show'); }
+  function openDataMenu(){ refreshDataMenuAuthUI(); refreshStorageInfo(); renderSettings(); showScreen('Settings'); }
+  function closeDataMenu(){ /* 設定は画面になったので閉じるものは無い */ }
 
   function exportBooks(){
-    const json = JSON.stringify(books.map(toStoredBook), null, 2);
+    const inbox = readInbox();
+    // 本に紐づけていないメモがあるときだけ { books, inbox } の形にする（無ければこれまでと同じ本の配列）
+    const json = JSON.stringify(inbox.length ? { books: books.map(toStoredBook), inbox: inbox } : books.map(toStoredBook), null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -6912,6 +6989,8 @@
         alert('ファイルの読み込みに失敗しました。正しいJSONファイルか確認してください。');
         return;
       }
+      let importedInbox = null;
+      if(data && Array.isArray(data.books)){ importedInbox = data.inbox || []; data = data.books; }
       if(!Array.isArray(data)){
         alert('このファイルの形式が正しくありません。');
         return;
@@ -6920,6 +6999,10 @@
         return;
       }
       books = migrateBooks(data).books;
+      if(importedInbox){
+        const have = new Set(readInbox().map(n => n.id));
+        writeInbox(readInbox().concat(importedInbox.filter(n => !have.has(n.id))));
+      }
       nextIdNum = computeNextId();
       saveBooks();
       cloudReplaceAllBooks(books);
@@ -6930,8 +7013,6 @@
     reader.readAsText(file);
   }
   document.getElementById('menuBtn').addEventListener('click', openDataMenu);
-  document.getElementById('dataMenuClose').addEventListener('click', closeDataMenu);
-  dataMenuOverlay.addEventListener('click', e => { if(e.target === dataMenuOverlay) closeDataMenu(); });
   document.getElementById('exportBtn').addEventListener('click', exportBooks);
   document.getElementById('importBtn').addEventListener('click', () => importFileInput.click());
   importFileInput.addEventListener('change', e => { importBooksFromFile(e.target.files[0]); importFileInput.value = ''; });
@@ -7183,7 +7264,11 @@
         showSyncBanner('クラウド側に記録が見つかりません。この端末内の記録を表示しています。', true);
         return;
       }
+      const localPlus = new Map(books.filter(b => b.plus).map(b => [b.id, b.plus]));
+      const restoredIds = new Set();
+      rawBooks.forEach(r => { if(!r.plus && localPlus.has(r.id)){ r.plus = localPlus.get(r.id); restoredIds.add(r.id); } });
       const result = migrateBooks(rawBooks);
+      result.books.forEach(b => { if(restoredIds.has(b.id) && !result.changedBooks.includes(b)) result.changedBooks.push(b); });
       const withPending = applyPendingCloud(result.books);
       books = withPending.books;
       nextIdNum = computeNextId();
@@ -7198,7 +7283,10 @@
       const activeId = document.querySelector('.app-screen.active')?.id;
       if(activeId === 'screenList'){ renderList(); }
       if(activeId === 'screenStats'){ renderStats(); }
+      if(activeId === 'screenHome'){ renderHome(); }
+      renderMini();
       scheduleSavedBookReview();
+      v2OnReady();
     }, err => {
       console.warn('クラウドの同期に失敗しました', err);
       showSyncBanner('クラウドとの同期が一時的に失敗しています。この端末内の記録を表示しています。', true);
@@ -7218,13 +7306,11 @@
         }
       }
       attachBooksListener(booksRef);
-      renderList();
-      showScreen('List');
+      goHome();
     }).catch(err => {
       console.warn('クラウドの読み込みに失敗しました', err);
       showSyncBanner('クラウドに接続できません。この端末内の記録を表示しています。', true);
-      renderList();
-      showScreen('List');
+      goHome();
     });
   }
   function showAuthError(msg){
@@ -7303,8 +7389,7 @@
     offlineFallback = true;
     currentUser = null;
     if(unsubscribeBooksListener){ unsubscribeBooksListener(); unsubscribeBooksListener = null; }
-    renderList();
-    showScreen('List');
+    goHome();
     showSyncBanner(reason || 'クラウド同期に接続できません。この端末内の記録のみで表示しています。', true);
   }
 
@@ -7517,6 +7602,13 @@
       clearTimeout(timer);
     }
   }
+  // 「139, 10p ; 16cm」のような大きさの欄から本文のページ数を読む（いちばん大きい数。32未満は当てにしない）
+  function ndlPages(extent){
+    const body = String(extent || '').split(/[;+]/)[0];
+    if(!/p|ページ/.test(body)) return 0;
+    const n = Math.max(0, ...(body.match(/\d+/g) || []).map(Number));
+    return n >= 32 && n < 3000 ? n : 0;
+  }
   function parseNdlItem(item){
     const all = (ns, tag) => Array.from(item.getElementsByTagNameNS(XML_NS[ns], tag));
     const text = (ns, tag) => { const n = all(ns, tag)[0]; return n ? n.textContent.trim() : ''; };
@@ -7537,6 +7629,8 @@
       year: text('dc', 'date').slice(0, 4),
       ndc: ndc.replace(/[^\d.]/g, ''),
       isbn: normalizeIsbn(typed(ids, 'dcndl:ISBN13') || typed(ids, 'dcndl:ISBN')),
+      price: parseInt((/^[^\d]*([\d,]+)\s*円/.exec(text('dcndl', 'price')) || [0, '0'])[1].replace(/,/g, ''), 10) || 0,   // 本体価格
+      pages: ndlPages(text('dc', 'extent')),
       paper: kinds.includes('紙')
     };
   }
@@ -7567,7 +7661,9 @@
       year: String(d.summary.pubdate || '').slice(0, 4),
       cover: d.summary.cover || '',
       ccode: ccode,
-      isbn: isbn
+      isbn: isbn,
+      price: parseInt((((((d.onix && d.onix.ProductSupply) || {}).SupplyDetail || {}).Price || []).find(p => p.CurrencyCode === 'JPY' && (p.PriceType === '01' || p.PriceType === '03')) || {}).PriceAmount, 10) || 0,   // 本体価格
+      pages: parseInt(((detail.Extent || []).find(x => x.ExtentType === '11') || {}).ExtentValue, 10) || 0
     };
   }
   async function fetchGoogleBooks(q){
@@ -10226,6 +10322,7 @@
   requestPersistentStorage();
   Promise.race([hydrateCovers(), new Promise(r => setTimeout(r, 2500))]).then(() => bootApp());
 </script>
+<script src="v2.js"></script>
 
 </body>
 </html>
