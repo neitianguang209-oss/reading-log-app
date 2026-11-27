@@ -6,7 +6,7 @@
    ・これまでの項目は一切変えない。新しく足すものは本ごとの book.plus にまとめる。
        plus = { price, priceBase, priceSource, priceChecked, totalPages, currentPage,
                 tags[], folders[], favorite, sessions[], notes[] }
-   ・読書貯金（通帳）は保存しない。「読了の本の読了日と定価」から毎回計算するので、
+   ・読書資産（通帳）は保存しない。「読了の本の読了日と定価」から毎回計算するので、
      二重に加算されることも、カレンダー・統計とずれることも無い。
    ・本に紐づけていないメモだけは、この端末の reading-log-inbox に置く。
 ========================================================= */
@@ -134,7 +134,7 @@ function markDone(id){
   saveBooks();
   cloudSetBook(b);
   const price = plusOf(b).price;
-  showToast(price ? '読了。読書貯金に ' + yen(price) + ' 積みました' : '読了にしました。定価を入れると読書貯金に積まれます');
+  showToast(price ? '読了。読書資産に ' + yen(price) + ' 加わりました' : '読了にしました。定価を入れると読書資産に加わります');
   openDoneSheet(id);
   autoFillBookInfo();
 }
@@ -256,7 +256,8 @@ function bookOptions(selected, emptyLabel){
   return (emptyLabel ? '<option value="">' + emptyLabel + '</option>' : '') +
     list.map(b => '<option value="' + esc(b.id) + '"' + (b.id === selected ? ' selected' : '') + '>' + esc(oneLine(b.title)) + (b.status === 'done' ? '' : '（' + statusLabelMap[b.status] + '）') + '</option>').join('');
 }
-const currentReading = () => books.filter(b => b.status === 'reading').sort((a, b) => lastTouched(b) - lastTouched(a));
+// ホームで選んだ本をいちばん上に。ほかは最近さわった順
+const currentReading = () => books.filter(b => b.status === 'reading').sort((a, b) => (b.id === settings.homeFirst) - (a.id === settings.homeFirst) || lastTouched(b) - lastTouched(a));
 function lastTouched(b){
   const s = plusOf(b).sessions || [];
   return Math.max(s.length ? s[s.length - 1].end : 0, sortTimeOf(b));
@@ -719,26 +720,31 @@ function renderHome(){
       '<div class="v2-sub" style="margin-top:8px">' + [days ? days + '日目' : '', settings.showTime && time ? '合計 ' + durationText(time) : ''].filter(Boolean).join('・') + '</div>' + progressHTML(b) + '</div></div>' +
       '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-quote="' + esc(b.id) + '">＋ 引用・セリフ</button></div></div>';
   };
-  const alsoRow = b => '<div class="also-row">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="t" data-open="' + esc(b.id) + '"><b>' + esc(oneLine(b.title)) + '</b>' + progressHTML(b) + '</div>' +
+  const alsoRow = b => '<div class="also-row">' + coverHTML(b, 'data-top="' + esc(b.id) + '"') + '<div class="t" data-top="' + esc(b.id) + '"><b>' + esc(oneLine(b.title)) + '</b>' + progressHTML(b) + '</div>' +
     '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-quote="' + esc(b.id) + '">引用</button></div>';
   const week = totalsFor(periodRange('week', 0));
   const todayTime = allSessions().filter(s => s.date === today).reduce((a, s) => a + s.elapsed, 0);
   const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
   el.innerHTML =
-    '<div class="v2-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '<button type="button" class="v2-gear" data-settings aria-label="設定">' + GEAR_SVG + '</button></span></div>' +
+    '<div class="v2-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '</span></div>' +
     (reading.length ? nowCard(reading[0]) + (reading.length > 1 ? '<div class="v2-card home-also">' + reading.slice(1).map(alsoRow).join('') + '</div>' : '') : '<div class="v2-card v2-empty">読書中の本はありません。<br>右下の「＋」から本を追加するか、下の本を開いて始めましょう。</div>') +
     '<div class="v2-card"><div class="stat-row">' +
       (settings.showTime ? cell('今日', todayTime ? Math.round(todayTime / 60000) + '<small>分</small>' : '0<small>分</small>', 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
       cell('今月の読了', totalsFor(periodRange('month', 0)).count + '<small>冊</small>', 'summary') +
-      cell('読書貯金', '<span style="font-size:18px">' + yen(balanceNow()) + '</span>', 'bank') + '</div></div>' +
+      cell('読書資産', '<span style="font-size:18px">' + yen(balanceNow()) + '</span>', 'bank') + '</div></div>' +
     waitingImpressionHTML() + inboxHTML() +
     strip('ひと休み中', stays) + strip('最近読んだ本', recent) + strip('次に読みたい本', next);
 }
 $('homeBody').addEventListener('click', e => {
-  if(e.target.closest('[data-settings]')){ openDataMenu(); return; }
   if(e.target.closest('.note') && handleMemoClick(e)) return;
-  const t = e.target.closest('[data-open],[data-start],[data-quote],[data-impress],[data-goto]');
+  const t = e.target.closest('[data-open],[data-top],[data-start],[data-quote],[data-impress],[data-goto]');
   if(!t) return;
+  if(t.dataset.top){
+    settings.homeFirst = t.dataset.top;
+    saveSettings(); renderHome();
+    $('screenHome').scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   if(t.dataset.start) activeSession ? openReading() : startSession(t.dataset.start);
   else if(t.dataset.quote) openQuoteSheet(t.dataset.quote);
   else if(t.dataset.impress) openDoneSheet(t.dataset.impress);
@@ -750,10 +756,15 @@ function openRecord(tab){ if(tab) ui.tab = tab; renderStats(); showScreen('Stats
 
 /* ---------- 記録 ---------- */
 function renderRecord(){
-  if(!['calendar', 'summary', 'bank'].includes(ui.tab)) ui.tab = 'summary';
+  if(!['calendar', 'summary', 'bank', 'settings'].includes(ui.tab)) ui.tab = 'summary';
   document.querySelectorAll('#recTabs button').forEach(b => b.classList.toggle('on', b.dataset.rec === ui.tab));
   $('recAnalysis').hidden = true;
   const el = $('recBody');
+  const isSettings = ui.tab === 'settings';
+  $('recSettings').hidden = !isSettings;
+  el.hidden = isSettings;
+  $('v2Fab').classList.toggle('show', !isSettings);
+  if(isSettings){ refreshDataMenuAuthUI(); refreshStorageInfo(); renderSettings(); return; }
   if(ui.tab === 'calendar') el.innerHTML = calendarHTML();
   else if(ui.tab === 'summary') el.innerHTML = summaryHTML();
   else el.innerHTML = bankHTML();
@@ -825,14 +836,14 @@ function bankHTML(){
     return head + '<tr><td class="dt num">' + mdText(r.date) + '</td><td class="nm" data-open="' + esc(r.book.id) + '">' + esc(oneLine(r.book.title)) + '</td><td class="amt num">+' + num(r.amount) + '</td><td class="bl num">' + num(r.balance) + '</td></tr>';
   }).join('');
   const genres = genreRows(rows.map(r => r.book), b => plusOf(b).price, yen);
-  return '<div class="bank" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書貯金通帳</span><span>' + rows.length + '冊</span></div><div class="bal">' + num(total) + '<small>円</small></div>' +
+  return '<div class="bank" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書資産</span><span>' + rows.length + '冊</span></div><div class="bal">' + num(total) + '<small>円</small></div>' +
     '<div class="k" style="justify-content:flex-start;gap:16px;margin-top:6px"><span>今月 +' + num(month) + '</span><span>今年 +' + num(year) + '</span></div>' + frogSVG() + '</div>' +
-    (missing.length ? '<details class="v2-card"' + (rows.length ? '' : ' open') + '><summary style="cursor:pointer;font-size:13.5px;font-weight:700">定価が未登録の本　' + missing.length + '冊</summary><div class="v2-sub" style="margin:8px 0">金額が分からない本は積まれません（推測はしません）。</div>' +
+    (missing.length ? '<details class="v2-card"' + (rows.length ? '' : ' open') + '><summary style="cursor:pointer;font-size:13.5px;font-weight:700">定価が未登録の本　' + missing.length + '冊</summary><div class="v2-sub" style="margin:8px 0">金額が分からない本は合計に入りません（推測はしません）。</div>' +
       missing.map(b => '<div class="price-row"><span class="t">' + esc(oneLine(b.title)) + '</span><button type="button" class="v2-btn small" data-price="' + esc(b.id) + '">定価を入れる</button></div>').join('') + '</details>' : '') +
-    (rows.length ? '<div class="v2-card passbook"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">お預け入れ</th><th class="bl">残高</th></tr>' + trs + '</table>' +
-      (rows.length > shown.length ? '<button type="button" class="v2-link" data-bank-more style="width:100%">もっと見る</button>' : '') + '</div>' : '<div class="v2-empty">読了した本に定価が入ると、通帳に1行ずつ増えていきます。</div>') +
+    (rows.length ? '<div class="v2-card passbook"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">定価</th><th class="bl">合計</th></tr>' + trs + '</table>' +
+      (rows.length > shown.length ? '<button type="button" class="v2-link" data-bank-more style="width:100%">もっと見る</button>' : '') + '</div>' : '<div class="v2-empty">読了した本に定価が入ると、ここに1行ずつ増えていきます。</div>') +
     (genres ? '<div class="v2-sec"><h2>ジャンル別の読書資産</h2></div><div class="v2-card">' + genres + '</div>' : '') +
-    '<div class="v2-sub" style="text-align:center;margin-top:12px">定価の合計を数えるもので、お金が貯まるわけではありません。</div>';
+    '<div class="v2-sub" style="text-align:center;margin-top:12px">読み終わった本の定価だけを合計しています。</div>';
 }
 $('recTabs').addEventListener('click', e => {
   const t = e.target.closest('[data-rec]');
@@ -874,7 +885,7 @@ function v2DetailTop(b){
     html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');
   }
   if(settings.showTime && time) html += '<div class="d-line"><span>読書時間</span><b>' + durationText(time) + '（' + sessions.length + '回）</b></div>';
-  html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '貯金済み' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する') +
+  html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する') +
     line('フォルダ', 'folders', esc((p.folders || []).join('・')), '入れる') +
     line('タグ', 'tags', esc((p.tags || []).map(t => '#' + t).join(' ')), '付ける');
   if(settings.showTime && sessions.length) html += '<details class="sessions"><summary>読書の履歴</summary>' + sessions.map(s =>
@@ -1001,7 +1012,7 @@ $('selectFolderBtn').addEventListener('click', () => {
 function v2OnScreen(name){
   closeSheet();
   const tab = /^(Home|List|Stats|Settings)$/.test(name);
-  $('v2Fab').classList.toggle('show', tab && name !== 'Settings');
+  $('v2Fab').classList.toggle('show', tab && !(name === 'Stats' && ui.tab === 'settings'));
   if(name === 'Auth') ui.readingOpen = false, renderReading();
   renderMini();
 }

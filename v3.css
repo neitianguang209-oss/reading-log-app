@@ -1,19 +1,21 @@
 /* v3（2026-11-27）：テーマの色・明朝と数字・期間バー・束ねた本・通帳 */
 
-/* ---------- 書体：書名と引用は明朝、操作と数字は読みやすいゴシック・等幅 ---------- */
+/* ---------- 書体：家計簿アプリと同じ、端末のゴシックで全部そろえる（数字は桁をそろえる） ---------- */
 :root{
-  --sans:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif;
-  --serif:"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --sans:-apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+  --serif:var(--sans);
   --latin:var(--sans);
-  --num:ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --num:var(--sans);
   --e1:#6DBE8C; --e2:#C9A45B; --e3:#E59A8B; --e4:#7FA7D9; --e5:#B692D1; --e6:#9AA09A;
 }
-.section-label .txt, .toolbar-brand .brand-ja, .topbar h1, .ic-label, .sk-label{ font-family:var(--sans); }
-.book-title, .detail-title, .home-now-title, .home-book span, .also-row .t b, .day-item .t, .reading-overlay h2,
-.memo-quote, .recall-quote, .quote-input, .ledger .nm, .serif, #titleInput, .stack button{ font-family:var(--serif); }
-.note-body{ font-family:var(--serif); }
-.stat-num, .stat-row .v, .bank .bal, .hbar .val, .goal-count, .sl-main{ font-family:var(--sans); font-variant-numeric:tabular-nums lining-nums; }
-.num, .ledger .num, .bank .bal, .shelf-pass b{ font-family:var(--num); font-variant-numeric:tabular-nums lining-nums; letter-spacing:-.02em; }
+body, button, input, textarea, select{ font-family:var(--sans); }
+.book-title, .detail-title, .home-now-title, .also-row .t b, .day-item .t, .reading-overlay h2, .ledger .nm, .serif, #titleInput{ font-weight:700; letter-spacing:0; }
+.book-card .book-title{ font-weight:600; letter-spacing:0; }
+.section-label .txt, .toolbar-brand .brand-ja, .topbar h1, .ic-label, .info-card .ic-label, .modal-title{ font-weight:700; letter-spacing:0; }
+.stat-num, .stat-row .v, .bank .bal, .hbar .val, .goal-count, .sl-main, .num, .shelf-pass b{ font-variant-numeric:tabular-nums lining-nums; }
+.bank .bal, .shelf-pass b{ font-weight:800; letter-spacing:-.02em; }
+/* 2回続けてタップしても画面が拡大しないようにする（指2本の拡大はそのまま） */
+:where(*){ touch-action:manipulation; }
 
 /* ---------- テーマの色（設定で選ぶ。緑が最初の色） ---------- */
 :root[data-color="graphite"]{ --accent:#AEB8C2; --accent-deep:#D3DAE1; --accent-tint:rgba(174,184,194,.15); --accent-line:rgba(174,184,194,.40); --money:#AEB8C2; }
@@ -36,7 +38,7 @@
 .bank[data-color="ochre"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#6B4E17,#B48A38); }
 .bank[data-color="plum"]{ background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.07) 17px 18px),linear-gradient(135deg,#442650,#8B5A99); }
 .bank .frog{ width:84px; right:8px; bottom:-8px; }
-.passbook{ border-top:4px solid var(--accent); background-image:repeating-linear-gradient(0deg,transparent 0 27px,var(--accent-tint) 27px 28px); }
+.passbook{ border-top:4px solid var(--accent); }
 .ledger td{ border-top:1px dashed var(--accent-line); }
 .ledger .amt{ width:74px; } .ledger .bl{ width:72px; }
 button.shelf-pass{ display:flex; align-items:center; gap:14px; width:calc(100% - var(--side) * 2); margin:2px var(--side) 12px; padding:12px 16px; border:none; text-align:left; cursor:pointer; font:inherit; border-radius:14px; }
@@ -66,13 +68,11 @@ button.shelf-pass{ display:flex; align-items:center; gap:14px; width:calc(100% -
 .cal-cell.sel{ background:var(--accent-tint); }
 .cal-cell.today .n{ background:var(--accent); color:var(--paper); border-radius:var(--pill); padding:0 6px; font-weight:700; }
 .cal-cell em{ position:absolute; bottom:1px; font-style:normal; font-size:9px; color:var(--ink-faint); }
-.cal-bar{ position:absolute; height:18px; pointer-events:none; }
-.cal-bar span{ display:flex; align-items:center; gap:3px; height:100%; overflow:hidden; white-space:nowrap; font-size:10px; font-weight:600; color:#fff; padding:0 4px; filter:saturate(1.15) brightness(1.08); }
-.cal-bar img{ height:16px; width:11px; object-fit:cover; border-radius:1px; flex:0 0 auto; }
-.cal-bar.head{ padding-left:2px; } .cal-bar.head span{ border-radius:9px 0 0 9px; padding-left:3px; }
-.cal-bar.tail{ padding-right:2px; } .cal-bar.tail span{ border-radius:0 9px 9px 0; }
-.cal-bar.head.tail span{ border-radius:9px; }
-.cal-bar.open span{ -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent); }
+.cal-strip{ position:absolute; height:42px; display:flex; gap:1px; padding:0; pointer-events:none; }
+.cal-strip i{ flex:1 1 0; min-width:0; background-size:cover; background-position:center; font-style:normal; font-size:13px; font-weight:700; color:#fff; display:flex; align-items:center; justify-content:center; }
+.cal-strip.head{ padding-left:3px; } .cal-strip.head i:first-child{ border-radius:5px 0 0 5px; }
+.cal-strip.tail{ padding-right:3px; } .cal-strip.tail i:last-child{ border-radius:0 5px 5px 0; }
+.cal-strip.open i:last-child{ opacity:.45; }
 
 /* ---------- まとめ ---------- */
 .emo-head{ font-size:14.5px; font-weight:700; margin-bottom:6px; }
@@ -103,7 +103,7 @@ button.shelf-pass{ display:flex; align-items:center; gap:14px; width:calc(100% -
 #memoBookPicks .v2-chip, #quoteBookPicks .v2-chip{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #memoBookPicks:empty{ display:none; }
 .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.two-col input{ width:100%; font-family:var(--num); }
+.two-col input{ width:100%; font-variant-numeric:tabular-nums; }
 details.fold{ margin-top:8px; }
 details.fold > summary{ list-style:none; cursor:pointer; font-size:14px; font-weight:600; color:var(--ink-soft); padding:8px 0; display:flex; align-items:center; gap:8px; }
 details.fold > summary::-webkit-details-marker{ display:none; }

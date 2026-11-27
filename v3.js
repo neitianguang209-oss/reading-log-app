@@ -4,7 +4,6 @@
    index.html → v2.js の後に読み込む。
    足した項目は本の plus にだけ入れる（plus.series = { name, vol } か { none:true }）。
 ========================================================= */
-const GEAR_SVG = '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>';
 const authorsOf = b => String((b && b.author) || '').split(/[、,，]/).map(s => s.trim()).filter(Boolean);
 const pickChip = (attr, value, label, on) => '<button type="button" class="v2-chip' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '">' + esc(label) + '</button>';
 // 使った回数の多い順
@@ -158,7 +157,7 @@ function renderShelfBank(){
   const hide = !books.length || selectMode || searchQuery.trim() || shelfAuthor;
   el.innerHTML = hide ? '' : '<button type="button" class="shelf-pass bank" data-color="' + esc(settings.bank) + '">' +
     '<span><small>今月の読了 ' + month.count + '冊で</small><b class="num">+' + num(month.money) + '<i>円</i></b></span>' +
-    '<span><small>読書貯金口座</small><b class="num">' + num(balanceNow()) + '<i>円</i></b></span><em>通帳 ›</em></button>';
+    '<span><small>読書資産</small><b class="num">' + num(balanceNow()) + '<i>円</i></b></span><em>通帳 ›</em></button>';
 }
 $('shelfBank').addEventListener('click', e => { if(e.target.closest('button')) openRecord('bank'); });
 
@@ -184,7 +183,12 @@ function readingSpans(){
   });
   return out.sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end));
 }
-const BAR_LANES = 5;
+const BAR_LANES = 4;       // 1週に重ねて見せる本の数（超えた分は日付に +n）
+const LANE_H = 46;
+// 表紙の絵は本ごとに1回だけ書き、並べる1枚1枚はそれを使い回す
+function coverRules(spans){
+  return '<style>' + spans.map((s, i) => s.book.cover ? '.cv' + i + '{background-image:url("' + String(s.book.cover).replace(/["\\\n<>]/g, '') + '")}' : '').join('') + '</style>';
+}
 function calendarHTML(){
   const [y, m] = ui.calMonth.split('-').map(Number);
   const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
@@ -198,21 +202,25 @@ function calendarHTML(){
     laneEnd[lane] = s.end;
     s.lane = lane;
   });
-  let html = '<div class="cal-dow">' + ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div>' + d + '</div>').join('') + '</div>';
+  spans.forEach((s, i) => { s.no = i; });
+  let html = coverRules(spans) + '<div class="cal-dow">' + ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div>' + d + '</div>').join('') + '</div>';
   for(let weekStart = addDays(monthStart, -first.getDay()); weekStart <= monthEnd; weekStart = addDays(weekStart, 7)){
     const dates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
     const from = dates[0] < monthStart ? monthStart : dates[0], to = dates[6] > monthEnd ? monthEnd : dates[6];
     const inWeek = spans.filter(s => s.start <= to && s.end >= from);
     const lanes = Math.min(BAR_LANES, inWeek.reduce((n, s) => Math.max(n, s.lane + 1), 0));
-    html += '<div class="cal-week" style="height:' + (34 + Math.max(2, lanes) * 21) + 'px">' + dates.map(date => {
+    html += '<div class="cal-week" style="height:' + (28 + Math.max(1, lanes) * LANE_H) + 'px">' + dates.map(date => {
       if(date < monthStart || date > monthEnd) return '<div class="cal-cell"></div>';
       const more = inWeek.filter(s => s.lane >= BAR_LANES && s.start <= date && s.end >= date).length;
       return '<button type="button" class="cal-cell' + (date === todayStr() ? ' today' : '') + (date === ui.calDay ? ' sel' : '') + '" data-day="' + date + '"><span class="n num">' + Number(date.slice(8)) + '</span>' + (more ? '<em>+' + more + '</em>' : '') + '</button>';
     }).join('') + inWeek.filter(s => s.lane < BAR_LANES).map(s => {
       const a = s.start > from ? s.start : from, z = s.end < to ? s.end : to;
       const col = dates.indexOf(a), width = dates.indexOf(z) - col + 1;
-      return '<div class="cal-bar' + (s.start === a ? ' head' : '') + (s.end === z ? (s.open ? ' open' : ' tail') : '') + '" style="left:' + (col / 7 * 100) + '%;width:' + (width / 7 * 100) + '%;top:' + (24 + s.lane * 21) + 'px">' +
-        '<span style="background:' + palette[s.book.coverColorIndex % palette.length] + '">' + (s.start === a && s.book.cover ? '<img src="' + esc(s.book.cover) + '" alt="">' : '') + esc(oneLine(s.book.title)) + '</span></div>';
+      // 期間の幅いっぱいに表紙を並べる（1日あたり1.7枚くらい）
+      const b = s.book, n = Math.max(1, Math.round(width * 1.7));
+      const one = '<i class="cv' + s.no + '"' + (b.cover ? '' : ' style="background:' + palette[b.coverColorIndex % palette.length] + '"') + '>' + (b.cover ? '' : esc(monogram(b.title))) + '</i>';
+      return '<div class="cal-strip' + (s.start === a ? ' head' : '') + (s.end === z ? (s.open ? ' open' : ' tail') : '') + '" style="left:' + (col / 7 * 100) + '%;width:' + (width / 7 * 100) + '%;top:' + (24 + s.lane * LANE_H) + 'px" title="' + esc(oneLine(b.title)) + '">' +
+        one.repeat(n) + '</div>';
     }).join('') + '</div>';
   }
   let dayHTML = '';

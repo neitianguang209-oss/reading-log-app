@@ -9,7 +9,6 @@
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=5">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5">
 <meta name="theme-color" content="#101211">
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&display=swap">
 <meta name="description" content="読んだ本と、そのとき感じたことを残しておく個人用の読書記録">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,8 +50,8 @@
     --shadow:0 0 0 1px rgba(90,70,50,.06), 0 1px 2px rgba(90,70,50,.05), 0 3px 10px rgba(90,70,50,.07);
     --shadow-book:0 1px 1px rgba(50,38,25,.16), 1px 2px 6px rgba(50,38,25,.18);
     /* 書体 */
-    --serif:"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
-    --latin:"Cormorant Garamond", "Shippori Mincho", Georgia, serif;
+    --serif:-apple-system, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
+    --latin:var(--serif);
     /* 角丸・余白 */
     --radius:14px;
     --radius-sm:10px;
@@ -1446,7 +1445,7 @@
   ===================================================== -->
   <div class="app-screen" id="screenList">
     <div class="toolbar">
-      <button class="icon-action" id="menuBtn" title="設定" type="button">
+      <button class="icon-action" id="menuBtn" title="設定" type="button" style="visibility:hidden" tabindex="-1">
         <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
       </button>
       <div class="toolbar-spacer"></div>
@@ -1527,27 +1526,10 @@
       <button type="button" data-rec="calendar">カレンダー</button>
       <button type="button" data-rec="summary">まとめ</button>
       <button type="button" data-rec="bank">通帳</button>
+      <button type="button" data-rec="settings">設定</button>
     </div>
     <div class="v2-page" id="recBody" style="padding-top:14px"></div>
-    <div class="stats-body" id="recAnalysis" hidden>
-      <div class="year-nav">
-        <button class="year-arrow" id="yearPrevBtn" title="前の年" type="button">
-          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
-        <span class="year-label" id="yearLabel">2026年</span>
-        <button class="year-arrow" id="yearNextBtn" title="次の年" type="button">
-          <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-        </button>
-        <button class="range-pill" id="rangePill" type="button">年間</button>
-      </div>
-      <div id="statsBody"></div>
-    </div>
-  </div>
-
-  <!-- 画面：設定 -->
-  <div class="app-screen" id="screenSettings">
-    <div class="v2-page">
-      <div class="v2-head"><button type="button" class="v2-back" id="settingsBackBtn" aria-label="戻る">‹</button><h1>設定</h1><span></span></div>
+    <div class="v2-page" id="recSettings" style="padding-top:2px" hidden>
       <div id="settingsV2"></div>
       <div class="v2-sec"><h2>分類・読み取り</h2></div>
         <button class="menu-action-btn" id="editCategoriesBtn" type="button">大分類・小分類を編集する</button>
@@ -1562,6 +1544,19 @@
         <hr class="divider" style="margin:16px 0;">
         <p class="field-note" id="loggedInAs" style="margin:0 0 14px;"></p>
         <button class="menu-action-btn" id="logoutBtn" type="button">ログアウトする</button>
+    </div>
+    <div class="stats-body" id="recAnalysis" hidden>
+      <div class="year-nav">
+        <button class="year-arrow" id="yearPrevBtn" title="前の年" type="button">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="year-label" id="yearLabel">2026年</span>
+        <button class="year-arrow" id="yearNextBtn" title="次の年" type="button">
+          <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="range-pill" id="rangePill" type="button">年間</button>
+      </div>
+      <div id="statsBody"></div>
     </div>
   </div>
 
@@ -4964,12 +4959,6 @@
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
-    // 明朝体が読み込まれるのを少しだけ待つ（間に合わなければ端末の明朝で描く）
-    if(document.fonts && document.fonts.load){
-      await withTimeoutValue(Promise.all([
-        document.fonts.load('600 60px "Shippori Mincho"'), document.fonts.load('500 36px "Shippori Mincho"')
-      ]).catch(() => null), 2500, null);
-    }
     // 表紙：自動で入れた表紙なら、版元ドットコムの大きい画像のほうがくっきりする
     let img = null;
     if(b.cover){
@@ -7027,15 +7016,7 @@
     el.textContent = 'この端末の保存：文章 ' + (textKB >= 1024 ? (textKB / 1024).toFixed(1) + 'MB' : textKB + 'KB') +
       '・表紙 ' + coverCount + '冊' + (where ? '（' + where + '）' : '');
   }
-  let settingsReturn = 'Home';
-  function openDataMenu(){
-    const from = document.querySelector('.app-screen.active');
-    if(from && from.id !== 'screenSettings') settingsReturn = from.id.replace('screen', '');
-    refreshDataMenuAuthUI(); refreshStorageInfo(); renderSettings(); showScreen('Settings');
-  }
-  document.getElementById('settingsBackBtn').addEventListener('click', () => {
-    if(settingsReturn === 'List') goToList(); else if(settingsReturn === 'Stats') openRecord(); else goHome();
-  });
+  function openDataMenu(){ openRecord('settings'); }
   function closeDataMenu(){ /* 設定は画面になったので閉じるものは無い */ }
 
   function exportBooks(){
