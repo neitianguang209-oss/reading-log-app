@@ -5052,7 +5052,7 @@
       html += '</div>';
     }
     if(b.characters && b.characters.length){
-      html += '<div class="info-card"><div class="ic-label">印象に残った人物</div>';
+      html += '<div class="info-card"><div class="ic-label">共感できた人物</div>';
       b.characters.forEach((c, i) => {
         html += '<div class="character-entry" data-find-key="character:' + i + '">' +
           '<div class="character-entry-name">' + escapeHTML(c.name || '（名前未記入）') + '</div>' +
@@ -6790,7 +6790,7 @@
     const note = document.createElement('p');
     note.className = 'field-note';
     note.style.cssText = 'margin:0 2px 16px;';
-    note.textContent = '「人物メモあり」にすると、その大分類の本で感想の下に「印象に残った人物」を書けるようになります。判型（新書・単行本・文庫）と書き方は別々の欄で、書き方は小説なら長編・短編・短編集、それ以外なら一冊一テーマ・単元ごと・エッセイです。線引き：知識やしくみを学ぶ本は教養、手法・ノウハウが中心ならビジネス・実用、考え方・習慣が中心なら自己啓発（小説以外は1冊1つの小分類）。似た名前の小分類（例：睡眠と筋トレ→健康・からだ）は1つにまとまります。';
+    note.textContent = '「人物メモあり」にすると、その大分類の本で感想の下に「共感できた人物」を書けるようになります。判型（新書・単行本・文庫）と書き方は別々の欄で、書き方は小説なら長編・短編・短編集、それ以外なら一冊一テーマ・単元ごと・エッセイです。線引き：知識やしくみを学ぶ本は教養、手法・ノウハウが中心ならビジネス・実用、考え方・習慣が中心なら自己啓発（小説以外は1冊1つの小分類）。似た名前の小分類（例：睡眠と筋トレ→健康・からだ）は1つにまとまります。';
     wrap.appendChild(note);
     categories.forEach(major => {
       const block = document.createElement('div');
