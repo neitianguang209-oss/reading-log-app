@@ -161,89 +161,54 @@ function renderShelfBank(){
 }
 $('shelfBank').addEventListener('click', e => { if(e.target.closest('button')) openRecord('bank'); });
 
-/* ---------- カレンダー：読んでいた期間をバーで見せる ---------- */
+/* ---------- カレンダー：その月に読み終わった本が積み上がる ---------- */
 function addDays(str, n){
   const [y, m, d] = str.split('-').map(Number);
   return toDateStr(new Date(y, m - 1, d + n));
 }
-// 本ごとの「読み始めた日 → 読み終わった日」。開始日が無い本は、書き残した日か読了日から
-function readingSpans(){
-  const today = todayStr();
-  const out = [];
-  books.forEach(b => {
-    if(b.status === 'tsundoku') return;
-    const marks = (b.memos || []).map(m => m.date)
-      .concat((plusOf(b).sessions || []).map(s => dateOfMs(s.start)), (plusOf(b).notes || []).map(n => dateOfMs(n.createdAt)))
-      .filter(d => d && d <= today).sort();
-    let end = b.status === 'done' ? b.endDate : b.status === 'reading' ? today : (marks[marks.length - 1] || b.startDate);
-    let start = b.startDate || (marks[0] && (!end || marks[0] <= end) ? marks[0] : end);
-    if(!end || !start) return;
-    if(start > end) start = end;
-    out.push({ book: b, start, end, open: b.status !== 'done' });
-  });
-  return out.sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end));
+// その日の本の山：その月に読み終わった本を、読了の順に重ねる（最後の1冊がいちばん上）
+function pileOn(date){
+  if(date > todayStr()) return [];
+  const monthStart = date.slice(0, 7) + '-01';
+  return books.filter(b => b.status === 'done' && b.endDate >= monthStart && b.endDate <= date)
+    .sort((a, b) => a.endDate.localeCompare(b.endDate) || sortTimeOf(a) - sortTimeOf(b));
 }
-const BAR_LANES = 4;       // 1週に重ねて見せる本の数（超えた分は日付に +n）
-const LANE_H = 46;
-// 表紙の絵は本ごとに1回だけ書き、並べる1枚1枚はそれを使い回す
-function coverRules(spans){
-  return '<style>' + spans.map((s, i) => s.book.cover ? '.cv' + i + '{background-image:url("' + String(s.book.cover).replace(/["\\\n<>]/g, '') + '")}' : '').join('') + '</style>';
+const PILE_SHOW = 4;       // 山に描く表紙の数（いちばん上＋下に見える3枚）
+// 表紙の絵は本ごとに1回だけ書き、重ねる1枚1枚はそれを使い回す
+function coverRules(list){
+  return '<style>' + list.map((b, i) => b.cover ? '.cv' + i + '{background-image:url("' + String(b.cover).replace(/["\\\n<>]/g, '') + '")}' : '').join('') + '</style>';
 }
 function calendarHTML(){
   const [y, m] = ui.calMonth.split('-').map(Number);
   const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
-  const monthStart = ui.calMonth + '-01', monthEnd = ui.calMonth + '-' + String(days).padStart(2, '0');
-  const spans = readingSpans().filter(s => s.start <= monthEnd && s.end >= monthStart);
-  // 空いている段に順に入れる（同じ本は週をまたいでも同じ高さ）
-  const laneEnd = [];
-  spans.forEach(s => {
-    let lane = laneEnd.findIndex(end => end < s.start);
-    if(lane < 0) lane = laneEnd.length;
-    laneEnd[lane] = s.end;
-    s.lane = lane;
-  });
-  spans.forEach((s, i) => { s.no = i; });
-  let html = coverRules(spans) + '<div class="cal-dow">' + ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div>' + d + '</div>').join('') + '</div>';
-  for(let weekStart = addDays(monthStart, -first.getDay()); weekStart <= monthEnd; weekStart = addDays(weekStart, 7)){
-    const dates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-    const from = dates[0] < monthStart ? monthStart : dates[0], to = dates[6] > monthEnd ? monthEnd : dates[6];
-    const inWeek = spans.filter(s => s.start <= to && s.end >= from);
-    const lanes = Math.min(BAR_LANES, inWeek.reduce((n, s) => Math.max(n, s.lane + 1), 0));
-    html += '<div class="cal-week" style="height:' + (28 + Math.max(1, lanes) * LANE_H) + 'px">' + dates.map(date => {
-      if(date < monthStart || date > monthEnd) return '<div class="cal-cell"></div>';
-      const more = inWeek.filter(s => s.lane >= BAR_LANES && s.start <= date && s.end >= date).length;
-      return '<button type="button" class="cal-cell' + (date === todayStr() ? ' today' : '') + (date === ui.calDay ? ' sel' : '') + '" data-day="' + date + '"><span class="n num">' + Number(date.slice(8)) + '</span>' + (more ? '<em>+' + more + '</em>' : '') + '</button>';
-    }).join('') + inWeek.filter(s => s.lane < BAR_LANES).map(s => {
-      const a = s.start > from ? s.start : from, z = s.end < to ? s.end : to;
-      const col = dates.indexOf(a), width = dates.indexOf(z) - col + 1;
-      // 期間の幅いっぱいに表紙を並べる（1日あたり1.7枚くらい）
-      const b = s.book, n = Math.max(1, Math.round(width * 1.7));
-      const one = '<i class="cv' + s.no + '"' + (b.cover ? '' : ' style="background:' + palette[b.coverColorIndex % palette.length] + '"') + '>' + (b.cover ? '' : esc(monogram(b.title))) + '</i>';
-      return '<div class="cal-strip' + (s.start === a ? ' head' : '') + (s.end === z ? (s.open ? ' open' : ' tail') : '') + '" style="left:' + (col / 7 * 100) + '%;width:' + (width / 7 * 100) + '%;top:' + (24 + s.lane * LANE_H) + 'px" title="' + esc(oneLine(b.title)) + '">' +
-        one.repeat(n) + '</div>';
-    }).join('') + '</div>';
-  }
-  let dayHTML = '';
-  if(ui.calDay.slice(0, 7) === ui.calMonth){
-    const sel = ui.calDay;
-    const memos = allMemos().filter(x => x.date === sel);
-    const list = spans.filter(s => s.start <= sel && s.end >= sel);
-    const rows = list.map(s => {
-      const b = s.book;
-      const total = Math.round((dateToTime(s.end) - dateToTime(s.start)) / 86400000) + 1;
-      const nth = Math.round((dateToTime(sel) - dateToTime(s.start)) / 86400000) + 1;
-      const marks = [mdText(s.start) + ' → ' + (s.open ? (b.status === 'stay' ? 'ひと休み中' : '読書中') : mdText(s.end)), s.open ? nth + '日目' : total + '日で読了（' + nth + '日目）'];
-      if(sel === s.end && !s.open) marks.push('読了');
-      const time = (plusOf(b).sessions || []).filter(x => dateOfMs(x.start) === sel).reduce((a, x) => a + x.elapsed, 0);
-      if(time && settings.showTime) marks.push(durationText(time) + '読んだ');
-      const mine = memos.filter(x => x.book && x.book.id === b.id);
-      return '<div class="day-item" data-open="' + esc(b.id) + '">' + coverHTML(b) + '<div style="min-width:0;flex:1"><div class="t">' + esc(oneLine(b.title)) + '</div><div class="v2-sub">' + marks.join('・') + '</div>' + progressHTML(b) +
-        mine.slice(0, 3).map(n => '<div class="m">' + esc(n.text) + '</div>').join('') + '</div></div>';
+  const used = [];   // この月の山に出てくる本
+  let cells = '<div class="cal-cell"></div>'.repeat(first.getDay());
+  for(let d = 1; d <= days; d++){
+    const date = ui.calMonth + '-' + String(d).padStart(2, '0');
+    const pile = pileOn(date);
+    const head = '<span class="n num">' + d + '</span>';
+    const cls = 'cal-cell' + (date === todayStr() ? ' today' : '');
+    if(!pile.length){ cells += '<div class="' + cls + '">' + head + '</div>'; continue; }
+    const shown = pile.slice(-PILE_SHOW);
+    const covers = shown.map((b, i) => {
+      let no = used.indexOf(b);
+      if(no < 0) no = used.push(b) - 1;
+      return '<i class="cv' + no + ' d' + (shown.length - 1 - i) + '"' + (b.cover ? '' : ' style="background-color:' + palette[b.coverColorIndex % palette.length] + '"') + '>' + (b.cover ? '' : esc(monogram(b.title))) + '</i>';
     }).join('');
-    dayHTML = '<div class="v2-sec"><h2>' + mdText(sel) + ' に読んでいた本</h2></div>' + (rows ? '<div class="v2-card">' + rows + '</div>' : '<div class="v2-empty">この日に読んでいた本はありません</div>');
+    const label = m + '月' + d + '日までに' + pile.length + '冊 ' + oneLine(pile[pile.length - 1].title);
+    cells += '<button type="button" class="' + cls + '" data-day="' + date + '" aria-label="' + esc(label) + '">' + head + '<span class="cal-pile">' + covers + '</span></button>';
   }
+  cells += '<div class="cal-cell"></div>'.repeat((7 - (first.getDay() + days) % 7) % 7);
   return '<div class="v2-nav"><button type="button" data-cal="-1" aria-label="前の月">‹</button><b>' + y + '年' + m + '月</b><button type="button" data-cal="1" aria-label="次の月"' + (ui.calMonth >= todayStr().slice(0, 7) ? ' disabled' : '') + '>›</button></div>' +
-    '<div class="cal2">' + html + '</div>' + dayHTML;
+    '<div class="cal2">' + coverRules(used) + '<div class="cal-dow">' + ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div>' + d + '</div>').join('') + '</div><div class="cal-grid">' + cells + '</div></div>';
+}
+// 日を押すと、そこまでに読み終わった本の表紙を新しい順に並べる。表紙を押すと編集画面へ
+function openCalDay(date){
+  const list = pileOn(date).reverse();
+  const el = openSheet(mdText(date) + ' までに読んだ ' + list.length + '冊', '<div class="day-covers">' + list.map((b, i) =>
+    '<button type="button" data-edit="' + esc(b.id) + '" style="animation-delay:' + Math.min(i, 11) * 60 + 'ms">' + coverHTML(b) +
+    '<span class="t">' + esc(oneLine(b.title)) + '</span><small>' + mdText(b.endDate) + ' 読了</small></button>').join('') + '</div>');
+  el.querySelectorAll('[data-edit]').forEach(x => x.addEventListener('click', () => { closeSheet(); openFormEdit(bookById(x.dataset.edit)); }));
 }
 
 /* ---------- まとめ：読むペース（目標は決めず、実績を出す） ---------- */

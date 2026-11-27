@@ -21,7 +21,7 @@ let settings = readJSON(V2_SETTINGS_KEY, {});
 settings = Object.assign({ theme: 'dark', showTime: true, showPages: true, bank: 'green', frog: true }, settings);
 let activeSession = readJSON(SESSION_KEY, null);
 const ui = {
-  tab: 'calendar', calMonth: todayStr().slice(0, 7), calDay: todayStr(),
+  tab: 'calendar', calMonth: todayStr().slice(0, 7),
   period: 'month', periodOffset: 0, trend: 'count',
   memoFilter: 'all', memoQuery: '', memoShow: 40, bankShow: 40, readingOpen: false
 };
@@ -862,8 +862,8 @@ $('recBody').addEventListener('click', e => {
   if(d.price){ openPriceSheet(d.price); return; }
   if(d.author){ showAuthor(d.author); return; }
   if(d.genreMajor) statsGenreMajor = d.genreMajor;
-  if(d.cal){ const [y, m] = ui.calMonth.split('-').map(Number); ui.calMonth = toDateStr(new Date(y, m - 1 + Number(d.cal), 1)).slice(0, 7); ui.calDay = ui.calMonth === todayStr().slice(0, 7) ? todayStr() : ''; }
-  if(d.day) ui.calDay = d.day;
+  if(d.cal){ const [y, m] = ui.calMonth.split('-').map(Number); ui.calMonth = toDateStr(new Date(y, m - 1 + Number(d.cal), 1)).slice(0, 7); }
+  if(d.day){ openCalDay(d.day); return; }
   if(d.period){ ui.period = d.period; ui.periodOffset = 0; }
   if(d.step) ui.periodOffset = Math.min(0, ui.periodOffset + Number(d.step));
   if(d.trend) ui.trend = d.trend;
