@@ -4,8 +4,8 @@
 // reading_log(2026-11-27 追加)は読書記録の表 reading_log_records(本1冊=1件)を
 //   この関数の中で「本ごと・項目ごと」に読み書きする。書き込みはアプリと同じ
 //   reading_log_apply を通り、直した項目だけが当たる。アプリは20秒以内に取り込む。
-// shikou_memo / hikigatari / asayomi(2026-11-27 追加)は読むだけ。
-// 許可する動作を絞ってある: じぶんタブは読むだけ、削除系は通さない。
+// shikou_memo / hikigatari / asayomi は 2026-11-27 追加。同日夜、書き込みも広げた。
+// 許可する動作を絞ってある: 削除系は通さない。上書き前の中身はDBの履歴に残る。
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -13,12 +13,14 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 });
 const ALLOW: Record<string, string[]> = {
   kakeibo_api: ['pull', 'push', 'prices'],
-  shukatsu_api: ['load', 'save_es', 'add_log', 'update_log', 'request_es'],
-  jibun_api: ['load'],
-  reading_log: ['list', 'get', 'update', 'add'],
-  shikou_memo: ['list'],
+  shukatsu_api: ['load', 'save_es', 'add_log', 'update_log', 'request_es', 'save_note'],
+  shukatsu_entry: ['upsert', 'mark', 'report'],
+  jibun_api: ['load', 'add_question', 'update_question', 'import_talk'],
+  reading_log: ['list', 'get', 'update', 'add', 'add_memo', 'add_impression'],
+  shikou_memo: ['list', 'add', 'update'],
   hikigatari: ['list', 'get'],
   asayomi: ['day', 'state'],
+  todo: ['add'],
 };
 const H = { 'Content-Type': 'application/json; charset=utf-8' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: H });
@@ -226,6 +228,91 @@ async function asayomi(action: string, args: Any) {
   return { kind, date, items };
 }
 
+/* ---------- 書き込み(2026-11-27 追加)。消す動作は通さない。上書き前の中身はクラウドの履歴に残る ---------- */
+const todayJST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const str = (v: unknown) => typeof v === 'string' ? v.trim() : '';
+const isDate = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+const noEmpty = (o: Any) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => !isEmpty(v)));
+async function call(fn: string, params: Any) { const { data, error } = await db.rpc(fn, params); if (error) throw new Error(error.message); return data; }
+
+async function shikouWrite(action: string, args: Any) {
+  const list = Array.isArray(args.notes) ? args.notes.slice(0, 100) : [];
+  if (!list.length) throw new Error('notes が空です');
+  const tags = await pick(db.from('shikou_memo_records').select('id,data').eq('kind', 'tag').eq('deleted', false).limit(500));
+  const byName = new Map(tags.map((t: Any) => [fold(t.data?.name), t.id]));
+  const tagIds = (names: unknown) => (Array.isArray(names) ? names : []).map((n) => {
+    const id = byName.get(fold(n));
+    if (!id) throw new Error(`タグ「${n}」はありません。使えるタグ: ${tags.map((t: Any) => t.data?.name).join('、')}`);
+    return id;
+  });
+  const results: Any[] = [], changes: Any[] = [];
+  for (const n of list) {
+    const now = new Date().toISOString(), body = str(n?.body);
+    if (action === 'add') {
+      if (!body) { results.push({ ok: false, error: 'body が必要です' }); continue; }
+      const dateKey = isDate(n.dateKey) ? n.dateKey : todayJST();
+      const same = await pick(db.from('shikou_memo_records').select('id,data').eq('kind', 'note').eq('deleted', false).eq('data->>dateKey', dateKey).limit(1000));
+      const dup = same.find((r: Any) => r.data?.body === body);
+      if (dup) { results.push({ ok: false, id: dup.id, error: '同じ日に同じ本文のメモがあります' }); continue; }
+      const id = crypto.randomUUID();
+      changes.push({ id, kind: 'note', deleted: false, updatedAt: now, data: { id, body, tagIds: tagIds(n.tags), dateKey, createdAt: now, updatedAt: now } });
+      results.push({ ok: true, id });
+    } else {
+      const rows = await pick(db.from('shikou_memo_records').select('data').eq('id', String(n?.id || '')).eq('kind', 'note').eq('deleted', false).limit(1));
+      if (!rows.length) { results.push({ ok: false, id: n?.id, error: 'その id のメモはありません' }); continue; }
+      if (!body && !(Array.isArray(n.tags) && n.tags.length)) { results.push({ ok: false, id: n.id, error: 'body か tags が必要です' }); continue; }
+      const data = { ...rows[0].data, ...(body ? { body } : {}), ...(Array.isArray(n.tags) && n.tags.length ? { tagIds: tagIds(n.tags) } : {}), updatedAt: now };
+      changes.push({ id: n.id, kind: 'note', deleted: false, updatedAt: now, data });
+      results.push({ ok: true, id: n.id });
+    }
+  }
+  if (changes.length) await call('shikou_memo_sync', { p_changes: changes, p_since: null, p_device: 'muse-bridge' });
+  return { results };
+}
+
+// 引用・感想は「足すだけ」。書いてあるものは書き換えない
+async function readingAppend(action: string, args: Any) {
+  const rows = await pick(db.from('reading_log_records').select('data').eq('id', String(args.id || '')).eq('deleted', false).limit(1));
+  if (!rows.length) throw new Error('その id の本はありません');
+  const b = rows[0].data;
+  if (args.title && fold(args.title) !== fold(b.title)) throw new Error(`題名が違います(記録では「${b.title}」)`);
+  const date = isDate(args.date) ? args.date : todayJST();
+  const field = action === 'add_memo' ? 'memos' : 'impressions';
+  const old: Any[] = Array.isArray(b[field]) ? b[field] : [];
+  let item: Any;
+  if (action === 'add_memo') {
+    if (!str(args.quote) && !str(args.insight)) throw new Error('quote(引用)か insight(気づき)が必要です');
+    const emotions = (Array.isArray(args.emotions) ? args.emotions : []).filter((e: string) => ['共感', '気づき', '違和感', '感動', '疑問', '学び'].includes(e));
+    item = { date, page: String(args.page ?? ''), quote: str(args.quote), insight: str(args.insight), section: '', storyId: '', emotions };
+    if (old.some((m) => (m.quote || '') === item.quote && (m.insight || '') === item.insight)) throw new Error('同じ引用がもうあります');
+  } else {
+    if (!str(args.text)) throw new Error('text(感想)が必要です');
+    item = { date, text: str(args.text) };
+    if (old.some((m) => m.text === item.text)) throw new Error('同じ感想がもうあります');
+  }
+  await call('reading_log_apply', { p_changes: [{ id: args.id, patch: { [field]: [...old, item] } }], p_device: 'muse-bridge' });
+  return { ok: true, id: args.id, title: b.title, added: item, total: old.length + 1 };
+}
+
+async function shukatsuEntry(action: string, args: Any) {
+  if (action === 'upsert') {
+    if (!str(args.company)) throw new Error('company が必要です');
+    return await call('shukatsu_entry_upsert', { p: noEmpty(args) });
+  }
+  if (action === 'mark') {
+    if (!['es', 'web', 'other', 'next_ok'].includes(args.what)) throw new Error('what は es / web / other / next_ok');
+    return await call('shukatsu_entry_mark', { p_entry_id: String(args.entry_id || ''), p_what: args.what });
+  }
+  const events = ['es_done', 'web_done', 'other_done', 'step_done', 'pass', 'fail', 'decline', 'offer', 'phase'];
+  if (!events.includes(args.event)) throw new Error('event は ' + events.join(' / '));
+  return await call('shukatsu_report', { p: noEmpty(args) });
+}
+
+async function todoAdd(args: Any) {
+  if (!str(args.title)) throw new Error('title が必要です');
+  return await call('asayomi_todo_add', { p_title: str(args.title), p_notes: str(args.notes) || null });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const key = (req.headers.get('x-kb-key') || '').trim();
@@ -238,12 +325,18 @@ Deno.serve(async (req) => {
   if (!ALLOW[fn].includes(action)) return json({ error: `${fn} で使える action: ${ALLOW[fn].join(' / ')}` }, 400);
   const args = b.args ?? {};
 
-  if (['reading_log', 'shikou_memo', 'hikigatari', 'asayomi'].includes(fn)) {
+  // この中継の中で処理するもの(RPC に合言葉を渡さないので、ここで確かめる)
+  const local: Record<string, () => Promise<unknown>> = {
+    reading_log: () => action === 'add_memo' || action === 'add_impression' ? readingAppend(action, args) : readingLog(action, args),
+    shikou_memo: () => action === 'list' ? shikouMemo(args) : shikouWrite(action, args),
+    hikigatari: () => hikigatari(action, args),
+    asayomi: () => asayomi(action, args),
+    shukatsu_entry: () => shukatsuEntry(action, args),
+    todo: () => todoAdd(args),
+  };
+  if (local[fn]) {
     if (!(await keyOk(key))) return json({ error: 'bad key' }, 401);
-    try {
-      return json(fn === 'reading_log' ? await readingLog(action, args) : fn === 'shikou_memo' ? await shikouMemo(args)
-        : fn === 'hikigatari' ? await hikigatari(action, args) : await asayomi(action, args));
-    }
+    try { return json(await local[fn]()); }
     catch (e) { return json({ error: (e as Error).message }, 400); }
   }
 
@@ -253,7 +346,10 @@ Deno.serve(async (req) => {
     if (!items.length) return json({ error: 'items が空です' }, 400);
     if (items.some((e: { deleted?: unknown }) => e && e.deleted)) return json({ error: '削除は中継では通しません' }, 400);
   }
-  const { data, error } = await db.rpc(fn, { p_key: key, p_action: action, p_args: args });
+  // 空の値で中身を消さないようにする。問いを「しまう」(隠す)のも通さない
+  if (action === 'update_question' && args.status === 'しまう') return json({ error: '問いを「しまう」のは中継では通しません' }, 400);
+  const pArgs = ['update_log', 'save_note', 'update_question'].includes(action) ? noEmpty(args) : args;
+  const { data, error } = await db.rpc(fn, { p_key: key, p_action: action, p_args: pArgs });
   if (error) {
     const bad = /bad key/.test(error.message);
     return json({ error: error.message }, bad ? 401 : 400);
