@@ -1,9 +1,9 @@
 // Muse用の中継。合言葉は x-kb-key ヘッダー(コネクタが差し込めるのはヘッダーだけなので)。
 // 本体: {"fn":"kakeibo_api"|"shukatsu_api"|"jibun_api"|"reading_log", "action":"pull"…, "args":{…}}
 // kakeibo/shukatsu/jibun は同じ名前の RPC(関数側でも合言葉を jibun_access と照合する)を呼ぶだけ。
-// reading_log(2026-11-27 追加)は読書記録の控え app_backups(app='reading-log')を
-//   この関数の中で「本ごと・項目ごと」に読み書きする。控えは表紙画像込みで約3MBあり、
-//   Muse が丸ごと読んで書き戻すのは無理だったため。アプリは20秒以内に取り込む。
+// reading_log(2026-11-27 追加)は読書記録の表 reading_log_records(本1冊=1件)を
+//   この関数の中で「本ごと・項目ごと」に読み書きする。書き込みはアプリと同じ
+//   reading_log_apply を通り、直した項目だけが当たる。アプリは20秒以内に取り込む。
 // 許可する動作を絞ってある: じぶんタブは読むだけ、削除系は通さない。
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
@@ -100,67 +100,75 @@ function applySet(book: Any, set: Any, errors: string[]) {
 }
 
 async function readingLog(action: string, args: Any) {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const { data: row, error } = await db.from('app_backups').select('data,updated_at').eq('app', 'reading-log').maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!row || !row.data || !Array.isArray(row.data.books)) throw new Error('読書記録の控えが見つかりません');
-    const books: Any[] = row.data.books;
+  const { data: rows, error } = await db.from('reading_log_records').select('id,data').eq('deleted', false).neq('id', '__settings').limit(5000);
+  if (error) throw new Error(error.message);
+  if (!rows || !rows.length) throw new Error('読書記録が見つかりません');
+  const books: Any[] = rows.map((r: Any) => ({ ...r.data, id: r.id }));
 
-    if (action === 'list') {
-      const q = fold(args.q);
-      let list = books.filter((b) => b && b.id && b.title);
-      if (q) list = list.filter((b) => fold(b.title).includes(q) || fold(b.author).includes(q) || fold(b.isbn).includes(q));
-      if (args.status) list = list.filter((b) => readStatus(b) === args.status);
-      return { updated_at: row.updated_at, count: list.length, books: list.map((b) => compact(b)) };
-    }
-    if (action === 'get') {
-      const b = books.find((x) => x && x.id === args.id);
-      if (!b) throw new Error('その id の本はありません: ' + args.id);
-      return { updated_at: row.updated_at, book: compact(b, true) };
-    }
-
-    const results: Any[] = [];
-    let changed = 0;
-    if (action === 'update') {
-      const items = Array.isArray(args.items) ? args.items : [];
-      if (!items.length) throw new Error('items が空です。[{"id":"b12","set":{"cover":"https://…"}}] の形で');
-      for (const it of items) {
-        const b = books.find((x) => x && x.id === it.id);
-        if (!b) { results.push({ id: it.id, ok: false, error: 'その id の本はありません' }); continue; }
-        if (it.title && fold(it.title) !== fold(b.title)) { results.push({ id: it.id, ok: false, error: `題名が違います(控えでは「${b.title}」)` }); continue; }
-        const errors: string[] = [];
-        const done = applySet(b, it.set, errors);
-        if (done.length) changed++;
-        results.push({ id: b.id, title: b.title, ok: done.length > 0, updated: done, errors });
-      }
-    } else if (action === 'add') {
-      const list = Array.isArray(args.books) ? args.books : [];
-      if (!list.length) throw new Error('books が空です。[{"title":"…","author":"…"}] の形で');
-      // 端末でまだ送っていない新しい本と番号がぶつからないよう、20 番あけて振る
-      let next = books.reduce((m, b) => Math.max(m, parseInt(String(b?.id || '').replace(/\D/g, ''), 10) || 0), 0) + 20;
-      for (const nb of list) {
-        if (!nb || typeof nb.title !== 'string' || !nb.title.trim()) { results.push({ ok: false, error: 'title が必要です' }); continue; }
-        const dup = books.find((b) => b && fold(b.title) === fold(nb.title));
-        if (dup && !args.force) { results.push({ ok: false, title: nb.title, error: `同じ題名の本があります(id ${dup.id})。足すなら force:true` }); continue; }
-        const book: Any = { id: 'b' + next++, title: nb.title.trim(), status: 'reading', tsundoku: true, stay: false, memos: [], plus: {} };
-        const errors: string[] = [];
-        const { title: _t, ...rest } = nb;
-        const done = applySet(book, rest, errors);
-        books.push(book); changed++;
-        results.push({ ok: true, id: book.id, title: book.title, updated: done, errors });
-      }
-    }
-    if (!changed) return { updated_at: row.updated_at, results, note: '書き換えた本はありません' };
-
-    // 読んだ後で誰か(アプリ)が書いていたら 0 件になるので、読み直してやり直す
-    const now = new Date().toISOString();
-    const { data: upd, error: e2 } = await db.from('app_backups')
-      .update({ data: row.data, item_count: books.length, device: 'muse-bridge', updated_at: now })
-      .eq('app', 'reading-log').eq('updated_at', row.updated_at).select('updated_at');
-    if (e2) throw new Error(e2.message);
-    if (upd && upd.length) return { updated_at: upd[0].updated_at, results, note: 'アプリを開いていれば20秒ほどで、閉じていれば次に開いたときに取り込まれます' };
+  if (action === 'list') {
+    const q = fold(args.q);
+    let list = books.filter((b) => b.title);
+    if (q) list = list.filter((b) => fold(b.title).includes(q) || fold(b.author).includes(q) || fold(b.isbn).includes(q));
+    if (args.status) list = list.filter((b) => readStatus(b) === args.status);
+    return { count: list.length, books: list.map((b) => compact(b)) };
   }
-  throw new Error('控えが続けて書き換わっています。少し待ってもう一度');
+  if (action === 'get') {
+    const b = books.find((x) => x.id === args.id);
+    if (!b) throw new Error('その id の本はありません: ' + args.id);
+    return { book: compact(b, true) };
+  }
+
+  const results: Any[] = [];
+  const changes: Any[] = [];
+  if (action === 'update') {
+    const items = Array.isArray(args.items) ? args.items : [];
+    if (!items.length) throw new Error('items が空です。[{"id":"b12","set":{"cover":"https://…"}}] の形で');
+    for (const it of items) {
+      const b = books.find((x) => x.id === it.id);
+      if (!b) { results.push({ id: it.id, ok: false, error: 'その id の本はありません' }); continue; }
+      if (it.title && fold(it.title) !== fold(b.title)) { results.push({ id: it.id, ok: false, error: `題名が違います(記録では「${b.title}」)` }); continue; }
+      const next = structuredClone(b);
+      const errors: string[] = [];
+      const done = applySet(next, it.set, errors);
+      if (done.length) {
+        const patch: Any = {}, plus: Any = {};
+        for (const k of done) {
+          if (k.startsWith('plus.')) {
+            plus[k.slice(5)] = next.plus[k.slice(5)];
+            if (k === 'plus.price') for (const x of ['priceChecked', 'priceVer', 'priceAt', 'priceSource']) plus[x] = next.plus[x];
+          } else {
+            patch[k] = next[k];
+            if (k === 'status') { patch.tsundoku = next.tsundoku; patch.stay = next.stay; }
+          }
+        }
+        changes.push({ id: b.id, patch, plus });
+      }
+      results.push({ id: b.id, title: b.title, ok: done.length > 0, updated: done, errors });
+    }
+  } else if (action === 'add') {
+    const list = Array.isArray(args.books) ? args.books : [];
+    if (!list.length) throw new Error('books が空です。[{"title":"…","author":"…"}] の形で');
+    // 消した本の番号も使わない。端末でまだ送っていない新しい本とぶつからないよう、20 番あける
+    const { data: ids, error: e1 } = await db.from('reading_log_records').select('id').limit(5000);
+    if (e1) throw new Error(e1.message);
+    let next = (ids || []).reduce((m: number, r: Any) => Math.max(m, parseInt(String(r.id).replace(/\D/g, ''), 10) || 0), 0) + 20;
+    for (const nb of list) {
+      if (!nb || typeof nb.title !== 'string' || !nb.title.trim()) { results.push({ ok: false, error: 'title が必要です' }); continue; }
+      const dup = books.find((b) => fold(b.title) === fold(nb.title));
+      if (dup && !args.force) { results.push({ ok: false, title: nb.title, error: `同じ題名の本があります(id ${dup.id})。足すなら force:true` }); continue; }
+      const book: Any = { id: 'b' + next++, title: nb.title.trim(), status: 'reading', tsundoku: true, stay: false, memos: [], plus: {}, createdAt: Date.now() };
+      const errors: string[] = [];
+      const { title: _t, ...rest } = nb;
+      const done = applySet(book, rest, errors);
+      books.push(book);
+      changes.push({ id: book.id, mode: 'new', full: book });
+      results.push({ ok: true, id: book.id, title: book.title, updated: done, errors });
+    }
+  }
+  if (!changes.length) return { results, note: '書き換えた本はありません' };
+  const { error: e2 } = await db.rpc('reading_log_apply', { p_changes: changes, p_device: 'muse-bridge' });
+  if (e2) throw new Error(e2.message);
+  return { results, note: 'アプリを開いていれば20秒ほどで、閉じていれば次に開いたときに取り込まれます' };
 }
 
 Deno.serve(async (req) => {

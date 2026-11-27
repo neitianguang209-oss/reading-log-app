@@ -678,7 +678,7 @@ async function fetchHanmoto(isbn){
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 14000);
   try{
-    const res = await fetch(BOOK_INFO_URL + '?isbn=' + isbn, { headers: { apikey: BACKUP_KEY }, signal: ctrl.signal });
+    const res = await fetch(BOOK_INFO_URL + '?isbn=' + isbn, { headers: { apikey: SB_KEY }, signal: ctrl.signal });
     if(!res.ok) throw new Error('book-info ' + res.status);
     return await res.json();
   } finally { clearTimeout(timer); }

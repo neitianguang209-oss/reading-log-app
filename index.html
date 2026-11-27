@@ -1410,24 +1410,20 @@
   <div class="app-screen" id="screenAuth">
     <div class="topbar">
       <p class="eyebrow">book log</p>
-      <h1>ログイン</h1>
+      <h1>同期をはじめる</h1>
     </div>
     <div class="form" style="padding-top:22px;">
-      <p class="cover-hint" style="margin-bottom:20px;">同じメールアドレスとパスワードでログインすると、他の端末と記録が自動で同期されます。</p>
+      <p class="cover-hint" style="margin-bottom:20px;">家計簿・就活アプリと同じ合言葉を入れると、記録がクラウドに保存され、他の端末と自動でそろいます。この端末では1回だけで大丈夫です。</p>
 
-      <label class="field-label first">メールアドレス</label>
-      <input type="email" id="authEmailInput" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
-
-      <label class="field-label">パスワード</label>
-      <input type="password" id="authPasswordInput" placeholder="6文字以上" autocomplete="current-password">
+      <label class="field-label first">合言葉</label>
+      <input type="password" id="authPassInput" placeholder="合言葉" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 
       <div class="field-msg error" id="authError" style="margin-top:10px;">
         <span>⚠</span><span></span>
       </div>
 
-      <button class="save-btn" id="authLoginBtn" type="button" style="margin-top:22px;">ログイン</button>
-      <button class="save-btn secondary" id="authSignupBtn" type="button" style="margin-top:10px;">新規登録してはじめる</button>
-      <button class="text-btn" id="authResetBtn" type="button" style="margin-top:14px;background:none;border:0;color:inherit;opacity:.7;text-decoration:underline;font-size:13px;">パスワードを忘れたとき</button>
+      <button class="save-btn" id="authLoginBtn" type="button" style="margin-top:22px;">つなぐ</button>
+      <button class="save-btn secondary" id="authSkipBtn" type="button" style="margin-top:10px;">あとで（この端末だけで使う）</button>
     </div>
   </div>
 
@@ -1527,7 +1523,7 @@
         <button class="menu-action-btn" id="preV2Btn" type="button" style="margin-top:10px;">更新前（2026年11月）の控えを書き出す</button>
         <hr class="divider" style="margin:16px 0;">
         <p class="field-note" id="loggedInAs" style="margin:0 0 14px;"></p>
-        <button class="menu-action-btn" id="logoutBtn" type="button">ログアウトする</button>
+        <button class="menu-action-btn" id="logoutBtn" type="button">合言葉でつなぐ</button>
     </div>
     <div class="stats-body" id="recAnalysis" hidden>
       <div class="year-nav">
@@ -2090,9 +2086,6 @@
     });
   }
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 <script>
   /* =========================================================
      0. データ永続化・状態
@@ -2104,209 +2097,8 @@
   const GOALS_STORAGE_KEY = 'reading-log-goals';
   const CATEGORIES_STORAGE_KEY = 'reading-log-categories';
   const SORT_STORAGE_KEY = 'reading-log-sort';
-  // 目標・カテゴリを保存するための、booksコレクション内の予約ドキュメントID
-  // （Firestoreでは前後をアンダースコア2つで挟んだIDは使えないため、この名前にしている）
-  const SETTINGS_DOC_ID = 'app-settings';
 
-  /* ---------- Supabaseへのバックアップ控え ----------
-     このアプリの本体はFirestore。ただしFirestoreは週次のバックアップ
-     （backup-supabase.ps1）の対象外で、クラウド1箇所にしかデータが
-     無い状態だった。就活アプリでSupabaseプロジェクトごと消えた事故が
-     あったため、読み書きの本流は変えずに、控えだけSupabaseへ送る。
-     ライブラリは使わずfetchだけで完結させる（依存を増やさないため）。
-     空データでは上書きしない（アプリ側でもDB側のトリガーでも防ぐ）。 */
-  const BACKUP_URL = 'https://gzayrjlhruhvklsidraw.supabase.co/rest/v1/app_backups';
-  const BACKUP_KEY = 'sb_publishable_-sNQxpwsU7JxhPF9S2vn5A_-CCTqQZL';
-  let backupTimer = null, lastBackupJson = '';
-  function scheduleCloudBackup(){
-    if(backupTimer) clearTimeout(backupTimer);
-    backupTimer = setTimeout(sendCloudBackup, 4000);
-  }
-  /* 2026-11-27：控えは「送るだけ」だったので、クラウド側(Muse など)で足した定価が
-     この端末の古い内容で上書きされていた。いまは
-       ① 前に自分が書いた後で誰かが書き換えていたら、その変更を本に取り込む
-       ② そのうえで、読んだ時点から変わっていないときだけ書く（変わっていたらやり直す）
-     の順にする。本や項目を消す取り込みはしない。 */
-  const SYNC_BASE_KEY = 'reading-log-sync-base';     // 前回送った内容の控え（比べる基準）
-  const SYNC_DELETED_KEY = 'reading-log-deleted';    // この端末で消した本（クラウドから復活させない）
-  const SYNC_FIELDS = ['title', 'author', 'publisher', 'isbn', 'status', 'startDate', 'endDate', 'rating', 'synopsis', 'synopsisSource',
-    'format', 'style', 'majorCategory', 'minorCategories', 'kikkake', 'nextAction', 'recommend'];
-  const SYNC_PLUS_FIELDS = ['totalPages', 'currentPage', 'series', 'paid', 'sold'];
-  const syncEmpty = v => v === undefined || v === null || v === '' || v === 0 || (Array.isArray(v) && !v.length);
-  const syncSame = (a, b) => (syncEmpty(a) && syncEmpty(b)) || JSON.stringify(a) === JSON.stringify(b);
-  const syncValue = (stored, f) => f === 'status' ? readStoredStatus(stored) : stored[f];
-  function syncSnapshot(stored){
-    const o = {}, p = stored.plus || {};
-    SYNC_FIELDS.forEach(f => { o[f] = syncValue(stored, f); });
-    SYNC_PLUS_FIELDS.forEach(f => { o['plus.' + f] = p[f]; });
-    o.price = p.price;
-    o.cover = coverSig(stored.cover);
-    return o;
-  }
-  // 表紙は画像そのもの(数十KB)を控えに入れず、見分けられる短い印にして比べる
-  function coverSig(c){
-    if(!c || typeof c !== 'string') return '';
-    return c.startsWith('data:') ? 'data:' + c.length + ':' + c.slice(-32) : c;
-  }
-  const coverUsable = c => typeof c === 'string' && /^(https:\/\/|data:image\/)/.test(c);
-  function readSyncBase(){
-    try{ return JSON.parse(localStorage.getItem(SYNC_BASE_KEY) || 'null'); }catch(e){ return null; }
-  }
-  function readDeletedIds(){
-    try{ return JSON.parse(localStorage.getItem(SYNC_DELETED_KEY) || '[]'); }catch(e){ return []; }
-  }
-  // クラウドの控えにしかない変更を、この端末の本に取り込む。取り込んだ本を返す
-  function mergeRemoteBooks(remoteBooks, base){
-    const changed = [];
-    const deleted = new Set(readDeletedIds());
-    (Array.isArray(remoteBooks) ? remoteBooks : []).forEach(r => {
-      if(!r || !r.id || typeof r.title !== 'string' || !r.title) return;
-      const before = base && base.books ? base.books[r.id] : null;
-      const l = books.find(b => b.id === r.id);
-      if(!l){
-        // クラウド側で新しく足された本だけを加える（前に送ったことがある本・消した本は戻さない）。
-        // この端末で初めて同期するとき(base なし)も、クラウドにしかない本は加える
-        // （以前はここで捨ててから丸ごと書き戻していたので、Muse が足した本が消えていた）
-        if(before || deleted.has(r.id)) return;
-        const added = normalizeAndMigrateBook(r, books.length, books.length + 1).book;
-        if(added.cover && !/^(https:|data:image\/)/.test(added.cover)) added.cover = null;
-        books.push(added);
-        nextIdNum = computeNextId();
-        changed.push(added);
-        return;
-      }
-      if(!before && foldText(r.title).str !== foldText(l.title).str) return;
-      const ls = toStoredBook(l);
-      let touched = false;
-      const take = (rv, lv, bv) => !syncEmpty(rv) && !syncSame(rv, lv) &&
-        (before ? !syncSame(rv, bv) && (syncEmpty(lv) || syncSame(lv, bv)) : syncEmpty(lv));
-      SYNC_FIELDS.forEach(f => {
-        const rv = syncValue(r, f);
-        if(take(rv, syncValue(ls, f), before && before[f])){ l[f] = rv; touched = true; }
-      });
-      const rp = r.plus || {}, lp = l.plus || {};
-      SYNC_PLUS_FIELDS.forEach(f => {
-        if(take(rp[f], lp[f], before && before['plus.' + f])){ if(!l.plus) l.plus = {}; l.plus[f] = rp[f]; touched = true; }
-      });
-      const price = Number(rp.price) || 0;
-      if(price > 0 && price !== lp.price){
-        const newer = (rp.priceAt || 0) > (lp.priceAt || 0);
-        const editedThere = before && price !== before.price && lp.price === before.price;
-        if(!lp.price || newer || editedThere){
-          if(!l.plus) l.plus = {};
-          Object.assign(l.plus, { price: price, priceBase: Number(rp.priceBase) || 0, priceSource: rp.priceSource || 'muse',
-            priceChecked: true, priceVer: 2, priceAt: rp.priceAt || Date.now() });
-          touched = true;
-        }
-      }
-      // 表紙：クラウドで差し替えられていれば取り込む。控えに表紙の印がまだ無い(この版より前の)ときは
-      // 端末の今の表紙を基準とみなす（端末の変更は数秒で送られているので）
-      if(coverUsable(r.cover)){
-        const rs = coverSig(r.cover), ls2 = coverSig(l.cover);
-        const bs = before && ('cover' in before) ? before.cover : ls2;
-        if(rs !== ls2 && rs !== bs && (ls2 === bs || !ls2)){ l.cover = r.cover; touched = true; }
-      }
-      if(touched) changed.push(l);
-    });
-    return changed;
-  }
-  let syncRunning = false, syncAgain = false, booksSynced = false;
-  async function sendCloudBackup(){
-    if(!books || books.length === 0) return;       // 空は送らない
-    if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // 手元の試験データで本番の控えを上書きしない
-    if(!coversHydrated && !coverDbFailed) return;  // 表紙を戻す前は送らない（表紙の抜けた控えで上書きしない）
-    if(!booksSynced) return;                       // 端末の本が最新になる前は送らない
-    if(syncRunning){ syncAgain = true; return; }
-    syncRunning = true;
-    try{ await syncCloudBackup(0); }
-    catch(e){ console.warn('バックアップ控えの同期に失敗しました', e); }   // 失敗してもアプリの動作に影響させない
-    finally{
-      syncRunning = false;
-      if(syncAgain){ syncAgain = false; scheduleCloudBackup(); }
-    }
-  }
-  async function syncCloudBackup(retry){
-    const headers = { 'apikey': BACKUP_KEY, 'Authorization': 'Bearer ' + BACKUP_KEY, 'Content-Type': 'application/json' };
-    const get = async select => {
-      const res = await fetch(BACKUP_URL + '?app=eq.reading-log&select=' + select, { headers, cache: 'no-store' });
-      if(!res.ok) throw new Error('控えの読み込み ' + res.status);
-      return (await res.json())[0] || null;
-    };
-    const base = readSyncBase();
-    const head = await get('updated_at');
-    let extra = (base && base.extra) || {};
-    if(head && (!base || head.updated_at !== base.updatedAt)){
-      // 編集中は取り込まない（開いている画面の内容で上書きしてしまうため）。次の保存・再表示のときに行う
-      if(formIsOpen()){ setTimeout(scheduleCloudBackup, 20000); return; }
-      const row = await get('data,updated_at');
-      const data = (row && row.data) || {};
-      head.updated_at = row.updated_at;
-      const changed = mergeRemoteBooks(data.books, base);
-      extra = Object.assign({}, data); delete extra.books; delete extra.goals; delete extra.categories; delete extra.inbox;
-      if(changed.length){
-        saveBooks();
-        changed.forEach(b => cloudSetBook(b));
-        if(typeof refreshActive === 'function' && !formIsOpen()) refreshActive();
-        showToast('クラウド側の変更を取り込みました（' + changed.length + '冊）');
-      }
-    }
-    const payload = Object.assign({}, extra, { books: books.map(toStoredBook), goals: goals, categories: categories });
-    try{ const inbox = JSON.parse(localStorage.getItem('reading-log-inbox') || '[]'); if(inbox.length) payload.inbox = inbox; }catch(e){}
-    const json = JSON.stringify(payload);
-    if(head && base && head.updated_at === base.updatedAt && json === lastBackupJson) return;   // 変化が無ければ送らない
-    const body = { app: 'reading-log', data: payload, item_count: books.length,
-      device: navigator.userAgent.slice(0, 120), updated_at: new Date().toISOString() };
-    // 読んだ後で誰かが書き換えていたら 0 件になるので、読み直してからやり直す
-    const url = head ? BACKUP_URL + '?app=eq.reading-log&updated_at=eq.' + encodeURIComponent(head.updated_at) + '&select=updated_at' : BACKUP_URL + '?select=updated_at';
-    const res = await fetch(url, { method: head ? 'PATCH' : 'POST', headers: Object.assign({ 'Prefer': 'return=representation' }, headers), body: JSON.stringify(body) });
-    if(!res.ok) throw new Error('控えの書き込み ' + res.status);
-    const rows = await res.json();
-    if(!rows.length){ if(retry < 3) return syncCloudBackup(retry + 1); throw new Error('控えが何度も書き換わりました'); }
-    lastBackupJson = json;
-    const snap = {};
-    payload.books.forEach(b => { snap[b.id] = syncSnapshot(b); });
-    try{ localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ updatedAt: rows[0].updated_at, books: snap, extra: extra })); }catch(e){ console.warn('同期の控えを保存できませんでした', e); }
-  }
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') scheduleCloudBackup(); });
-  /* 2026-11-27：クラウド(Muse など)で書き換えたら、開いている画面にもすぐ出るように。
-     開いている間は20秒ごとに「最後に書き換わった時刻」だけを見て(数十バイト)、
-     前回と違うときだけ中身を取り込む。編集中・裏に回っている間は見ない。 */
-  const CLOUD_WATCH_MS = 20000;
-  async function watchCloudOnce(){
-    if(document.visibilityState !== 'visible' || !booksSynced || syncRunning || formIsOpen()) return;
-    if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || navigator.onLine === false) return;
-    try{
-      const res = await fetch(BACKUP_URL + '?app=eq.reading-log&select=updated_at',
-        { headers: { 'apikey': BACKUP_KEY, 'Authorization': 'Bearer ' + BACKUP_KEY }, cache: 'no-store' });
-      if(!res.ok) return;
-      const head = (await res.json())[0];
-      const base = readSyncBase();
-      if(head && (!base || head.updated_at !== base.updatedAt)) sendCloudBackup();
-    }catch(e){}
-  }
-  setInterval(watchCloudOnce, CLOUD_WATCH_MS);
-
-  /* ---------- Firebase（端末間同期） ----------
-     firebaseConfigはFirebaseコンソール「プロジェクトの設定 > 全般 >
-     マイアプリ」に表示されるWebアプリ設定をそのまま貼り付ければよい。
-     apiKeyは公開されて問題ない値（アクセス制御はFirestoreのルール側で行う）。
-     初期化はbootApp()内でtry/catchしながら行う。CDNから読み込めない・
-     応答が返らないなどの場合でも真っ白のまま止まらず、この端末内の
-     記録だけで動くオフラインモードに自動で切り替える（詳しくは末尾の
-     「14. 初期化」を参照）。
-  */
-  const firebaseConfig = {
-    apiKey: "AIzaSyDcQIUTbi_NwlSg8FiM18zEZrOVwEDaPWE",
-    authDomain: "reading-log-d4284.firebaseapp.com",
-    projectId: "reading-log-d4284",
-    storageBucket: "reading-log-d4284.firebasestorage.app",
-    messagingSenderId: "631154574534",
-    appId: "1:631154574534:web:882c539a23d3334e0083c7"
-  };
-  let auth = null;
-  let db = null;
-  let currentUser = null;
-  let unsubscribeBooksListener = null;
+  let currentUser = null;   // 合言葉でつないでいる間だけ入る
 
   function loadBooksRaw(){
     try{
@@ -2441,7 +2233,7 @@
         // IndexedDB が使える端末では、表紙は画面の中に残っていて IndexedDB に入るので知らせなくてよい
         if(coverDbFailed && !storageWarned){
           storageWarned = true;
-          showSyncBanner('この端末では表紙画像を保存しきれないため、表紙だけ端末から外しました。書いた文章はすべて残っています（ログインしていれば表紙はクラウドから戻ります）。', false);
+          showSyncBanner('この端末では表紙画像を保存しきれないため、表紙だけ端末から外しました。書いた文章はすべて残っています（同期していれば表紙はクラウドにも残ります）。', false);
         }
       }catch(e2){
         if(!storageWarned){
@@ -6909,16 +6701,8 @@
     const loggedInEl = document.getElementById('loggedInAs');
     const logoutBtn = document.getElementById('logoutBtn');
     logoutBtn.style.color = currentUser ? 'var(--danger)' : 'var(--ink)';
-    if(currentUser){
-      loggedInEl.textContent = 'ログイン中：' + currentUser.email;
-      logoutBtn.textContent = 'ログアウトする';
-    } else if(firebaseAvailable){
-      loggedInEl.textContent = '未ログイン（この端末内のみに保存されています）';
-      logoutBtn.textContent = 'ログイン / 新規登録して同期する';
-    } else {
-      loggedInEl.textContent = 'クラウド同期に接続できません（この端末内のみに保存されています）';
-      logoutBtn.textContent = 'ログイン / 新規登録して同期する';
-    }
+    loggedInEl.textContent = currentUser ? '合言葉でつながっています（他の端末と自動でそろいます）' : '同期していません（この端末内のみに保存されています）';
+    logoutBtn.textContent = currentUser ? 'この端末の同期を止める' : '合言葉でつなぐ';
   }
   // 端末内の保存の様子（容量の心配が無いことを確かめられるように）
   function refreshStorageInfo(){
@@ -7110,429 +6894,353 @@
   categoryEditOverlay.addEventListener('click', e => { if(e.target === categoryEditOverlay) categoryEditOverlay.classList.remove('show'); });
 
   /* =========================================================
-     13. ログイン・端末間同期（Firebase Authentication / Firestore）
+     13. 端末間同期（合言葉でつなぐ）
+     2026-11-27：メール＋パスワード(Firebase)をやめ、就活・家計簿などと同じ合言葉1つで
+     つなぐ形にした。クラウドは Supabase の reading_log_records（本1冊＝1件）。
+     読み書きは合言葉を確かめる関数 reading_log_sync だけを通る。
+     ・端末は「前にクラウドと合わせた時の各項目の印」を持ち、変えた項目だけを送る
+       → 別の端末や Muse が直したほかの項目は消えない
+     ・上書き前の版はクラウドの履歴に残る。削除も印を付けるだけで中身は残る
+     ・開いている間は20秒ごとに、前回より後に変わった本だけを受け取る
   ========================================================= */
-  /* ---------- クラウドに届いていない変更の控え ----------
-     編集中に別アプリへ移ると、端末には保存されてもクラウドへの送信が終わる前に
-     iPhoneがアプリを止めることがある(電波が弱いときは特に)。その状態で次に
-     開くと、クラウドの古い内容で端末の新しい内容が上書きされてしまう。
-     そこで「送ったがクラウドの受け取り確認がまだの本」を端末に控えておき、
-     同期のときは控えにある本だけ端末の内容を優先して送り直す。
-     オフライン表示中(ログイン前)の変更も控えに入るので、次にログインして
-     同期したときにクラウドへ届く。 */
-  const PENDING_CLOUD_KEY = 'reading-log-pending-cloud';
-  const resentPendingIds = new Set();   // 同じ起動中に何度も送り直さない(同期のたびに送る→また同期、の繰り返しを防ぐ)
-  function readPendingCloud(){
-    try{
-      const p = JSON.parse(localStorage.getItem(PENDING_CLOUD_KEY) || 'null');
-      return { set: (p && p.set) || {}, del: (p && p.del) || {} };
-    }catch(e){ return { set: {}, del: {} }; }
+  const SB_URL = 'https://gzayrjlhruhvklsidraw.supabase.co';
+  const SB_KEY = 'sb_publishable_-sNQxpwsU7JxhPF9S2vn5A_-CCTqQZL';
+  const PASS_KEY = 'jibun-note:key';            // じぶん・就活・家計簿と共通の合言葉
+  const PASS_OFF_KEY = 'reading-log-key-off';   // この端末では読書記録をつながない
+  const CLOUD_STATE_KEY = 'reading-log-cloud';
+  const OLD_PENDING_KEY = 'reading-log-pending-cloud';   // 前の仕組みで送り残していた本
+  const SYNC_EVERY_MS = 20000;
+  const SYNC_CHUNK = 20;
+
+  const lsRead = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const lsWrite = (k, v) => { try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; }catch(e){ return false; } };
+  const passKey = () => lsRead(PASS_OFF_KEY) ? '' : (lsRead(PASS_KEY) || '');
+
+  let cloudState = null;
+  function cs(){
+    if(!cloudState){
+      try{ cloudState = JSON.parse(lsRead(CLOUD_STATE_KEY) || 'null'); }catch(e){}
+      cloudState = Object.assign({ rev: null, base: {}, deletes: [], settings: '' }, cloudState || {});
+    }
+    return cloudState;
   }
-  function writePendingCloud(p){
-    try{ localStorage.setItem(PENDING_CLOUD_KEY, JSON.stringify(p)); }catch(e){ /* 控えが書けなくても保存自体は続ける */ }
+  function saveCloudState(){ if(!lsWrite(CLOUD_STATE_KEY, JSON.stringify(cs()))) console.warn('同期の印を保存できませんでした'); }
+
+  /* ---------- 変わった項目の見つけ方 ---------- */
+  function stableJson(v){
+    if(v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if(Array.isArray(v)) return '[' + v.map(stableJson).join(',') + ']';
+    return '{' + Object.keys(v).filter(k => v[k] !== undefined && v[k] !== null).sort().map(k => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}';
   }
-  function markPendingCloud(kind, id){
-    const p = readPendingCloud();
-    const token = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    p[kind][id] = token;
-    delete p[kind === 'set' ? 'del' : 'set'][id];
-    writePendingCloud(p);
-    return token;
+  function hashOf(v){
+    const s = stableJson(v);
+    let h = 5381;
+    for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return s.length + ':' + (h >>> 0).toString(36);
   }
-  // 受け取り確認が来たら控えから外す(その後にまた変更していたら外さない)
-  function clearPendingCloud(kind, id, token){
-    const p = readPendingCloud();
-    if(p[kind][id] !== token) return;
-    delete p[kind][id];
-    writePendingCloud(p);
+  function fieldHashes(obj, skip){
+    const out = {};
+    Object.keys(obj || {}).forEach(k => { if(k !== skip && obj[k] !== undefined && obj[k] !== null) out[k] = hashOf(obj[k]); });
+    return out;
   }
-  function cloudSetBook(book){
-    const token = markPendingCloud('set', book.id);
-    if(!currentUser || !db) return;
-    db.collection('users').doc(currentUser.uid).collection('books').doc(book.id).set(toStoredBook(book))
-      .then(() => clearPendingCloud('set', book.id, token))
-      .catch(err => { console.warn('クラウドへの保存に失敗しました', err); showSyncBanner('クラウドへの保存に失敗しました。電波の良い場所でもう一度お試しください。', true); });
-  }
-  function cloudDeleteBook(id){
-    const token = markPendingCloud('del', id);
-    try{ localStorage.setItem(SYNC_DELETED_KEY, JSON.stringify(readDeletedIds().filter(x => x !== id).concat(id).slice(-300))); }catch(e){}
-    if(!currentUser || !db) return;
-    db.collection('users').doc(currentUser.uid).collection('books').doc(id).delete()
-      .then(() => clearPendingCloud('del', id, token))
-      .catch(err => { console.warn('クラウドからの削除に失敗しました', err); showSyncBanner('クラウドからの削除に失敗しました。電波の良い場所でもう一度お試しください。', true); });
-  }
-  // クラウドから届いた一覧に、まだクラウドに届いていない端末の変更を重ねる
-  function applyPendingCloud(cloudBooks){
-    const p = readPendingCloud();
-    const localById = new Map(books.map(b => [b.id, b]));
-    const merged = cloudBooks.filter(b => !p.del[b.id]);
-    const resend = [];
-    Object.keys(p.set).forEach(id => {
-      const local = localById.get(id);
-      if(!local){ clearPendingCloud('set', id, p.set[id]); return; }   // 端末にも無ければ控えは不要
-      const i = merged.findIndex(b => b.id === id);
-      // 以前の版は容量がいっぱいになると端末から表紙だけ外していた。その本を送り直して
-      // クラウドの表紙まで消さないよう、端末に表紙が無くクラウドにあるときはクラウドの表紙を使う
-      if(i >= 0 && !local.cover && merged[i].cover) local.cover = merged[i].cover;
-      if(i >= 0){ merged[i] = local; } else { merged.push(local); }
-      if(!resentPendingIds.has('set:' + id)) resend.push(() => cloudSetBook(local));
-      resentPendingIds.add('set:' + id);
+  const marksOf = stored => ({ f: fieldHashes(stored, 'plus'), p: fieldHashes(stored.plus) });
+  // 前回の印と比べて、直した項目だけの変更を作る。変わっていなければ null
+  function diffBook(stored, base){
+    const now = marksOf(stored);
+    const c = { id: stored.id, mode: 'edit', patch: {}, unset: [], plus: {}, plusUnset: [] };
+    Object.keys(now.f).forEach(k => { if(now.f[k] !== base.f[k]) c.patch[k] = stored[k]; });
+    Object.keys(base.f).forEach(k => {
+      // 表紙は、この端末で読み戻せていないだけのことがあるので、確かなときだけ「消した」とする
+      if(!(k in now.f) && !(k === 'cover' && coverDbFailed)) c.unset.push(k);
     });
-    Object.keys(p.del).forEach(id => {
-      if(!resentPendingIds.has('del:' + id)) resend.push(() => cloudDeleteBook(id));
-      resentPendingIds.add('del:' + id);
-    });
-    return { books: merged, resend: resend };
+    Object.keys(now.p).forEach(k => { if(now.p[k] !== base.p[k]) c.plus[k] = stored.plus[k]; });
+    Object.keys(base.p).forEach(k => { if(!(k in now.p)) c.plusUnset.push(k); });
+    return (Object.keys(c.patch).length || c.unset.length || Object.keys(c.plus).length || c.plusUnset.length) ? c : null;
   }
-  function cloudReplaceAllBooks(newBooks){
-    if(!currentUser || !db) return;
-    const booksRef = db.collection('users').doc(currentUser.uid).collection('books');
-    booksRef.get().then(snapshot => {
-      const batch = db.batch();
-      // 設定ドキュメントは本ではないので消さない
-      snapshot.docs.forEach(doc => { if(doc.id !== SETTINGS_DOC_ID) batch.delete(doc.ref); });
-      newBooks.forEach(b => batch.set(booksRef.doc(b.id), toStoredBook(b)));
-      return batch.commit();
-    }).catch(err => console.warn('クラウドへの一括反映に失敗しました', err));
-  }
-  /* ---------- 目標・カテゴリの保存について ----------
-     Firestoreのルールが users/{uid}/books しか許可していないため、
-     users/{uid} 本体には読み書きできない（permission-denied）。
-     一度 books コレクション内の予約ドキュメントに逃がしたが、
-     古い版のアプリがそれを「本」として読み込んで空の記録を量産する
-     事故が起きたため取りやめた。目標とカテゴリはこの端末内
-     （localStorage）にのみ保存する。端末間で同期したい場合は
-     Firestoreのルールに users/{uid} への許可を足す必要がある。 */
-  function cloudSaveSettings(){
-    /* 現在はクラウドに保存しない（上のコメント参照）。
-       呼び出し側を変えずに済むよう、関数だけ残している。 */
-  }
-  // 本らしくないドキュメント（誤って入り込んだ設定用データなど）は本として扱わない
-  function looksLikeBookDoc(data){
-    return !!data && (typeof data.title === 'string' || typeof data.status === 'string');
-  }
-  function attachBooksListener(booksRef){
-    if(unsubscribeBooksListener) unsubscribeBooksListener();
-    unsubscribeBooksListener = booksRef.onSnapshot(snapshot => {
-      hideSyncBanner();
-      const rawBooks = [];
-      snapshot.docs.forEach(doc => {
-        if(doc.id === SETTINGS_DOC_ID) return;
-        const data = doc.data();
-        if(!looksLikeBookDoc(data)) return;
-        // idが欠けている場合はドキュメントIDを使う。
-        // ここで新しいIDを振ってしまうと、書き戻すたびに別の記録が
-        // 増え続けてしまうため、必ず元のドキュメントに対応させる。
-        if(!data.id) data.id = doc.id;
-        rawBooks.push(data);
-      });
-      // クラウド側が0冊で端末に記録がある場合は、端末の記録を消さない。
-      // 起動直後の突き合わせ（startCloudSync）には確認ダイアログがあるが、
-      // その後のリアルタイム同期には無く、アップロードを「キャンセル」した
-      // 場合やクラウド側で記録が失われた場合に、端末の記録まで空で
-      // 上書きされてしまうため。全消しはメニューの操作からのみ行う。
-      if(rawBooks.length === 0 && books.length > 0){
-        showSyncBanner('クラウド側に記録が見つかりません。この端末内の記録を表示しています。', true);
+  const settingsNow = () => ({ goals: goals, categories: categories, inbox: readInbox() });
+
+  function collectChanges(){
+    const st = cs(), first = st.rev === null, out = [];
+    let oldPending = {};
+    if(first){ try{ oldPending = (JSON.parse(lsRead(OLD_PENDING_KEY) || 'null') || {}).set || {}; }catch(e){} }
+    st.deletes.forEach(id => out.push({ change: { id: id, deleted: true } }));
+    books.forEach(b => {
+      if(!b.title || st.deletes.includes(b.id)) return;
+      const stored = JSON.parse(JSON.stringify(toStoredBook(b)));
+      const base = st.base[b.id];
+      if(base){
+        const c = diffBook(stored, base);
+        if(c) out.push({ change: c, marks: marksOf(stored) });
         return;
       }
-      const localPlus = new Map(books.filter(b => b.plus).map(b => [b.id, b.plus]));
-      const restoredIds = new Set();
-      rawBooks.forEach(r => { if(!r.plus && localPlus.has(r.id)){ r.plus = localPlus.get(r.id); restoredIds.add(r.id); } });
-      const result = migrateBooks(rawBooks);
-      result.books.forEach(b => { if(restoredIds.has(b.id) && !result.changedBooks.includes(b)) result.changedBooks.push(b); });
-      const withPending = applyPendingCloud(result.books);
-      books = withPending.books;
-      nextIdNum = computeNextId();
-      saveBooks();
-      withPending.resend.forEach(fn => fn());
-      booksSynced = true;
-      scheduleCloudBackup();
-      // 移行で内容が変わった記録（旧ステータス統合・タグ移行・著者名の空白詰め・
-      // createdAt付与）はクラウド側にも書き戻し、次回の同期で再び移行が走って
-      // 並び順がぶれることのないようにする。
-      // ただし端末の変更を優先した本は、クラウドの古い内容で書き戻さない
-      const pendingSetIds = readPendingCloud().set;
-      result.changedBooks.filter(b => !pendingSetIds[b.id]).forEach(b => cloudSetBook(b));
-      const activeId = document.querySelector('.app-screen.active')?.id;
-      if(activeId === 'screenList'){ renderList(); }
-      if(activeId === 'screenStats'){ renderStats(); }
-      if(activeId === 'screenHome'){ renderHome(); }
-      renderMini();
-      scheduleSavedBookReview();
-      v2OnReady();
-    }, err => {
-      console.warn('クラウドの同期に失敗しました', err);
-      showSyncBanner('クラウドとの同期が一時的に失敗しています。この端末内の記録を表示しています。', true);
-    });
-  }
-  function startCloudSync(user){
-    hideSyncBanner();
-    const booksRef = db.collection('users').doc(user.uid).collection('books');
-    booksRef.get().then(snapshot => {
-      // 設定ドキュメントは冊数に数えない
-      const cloudBookCount = snapshot.docs.filter(doc => doc.id !== SETTINGS_DOC_ID).length;
-      if(cloudBookCount === 0 && books.length > 0){
-        if(confirm('ローカルにある' + books.length + '冊の記録をクラウドにアップロードしますか？\n（他の端末で既にこのアカウントを使っている場合は「キャンセル」してください）')){
-          const batch = db.batch();
-          books.forEach(b => batch.set(booksRef.doc(b.id), toStoredBook(b)));
-          batch.commit().catch(err => console.warn('アップロードに失敗しました', err));
-        }
+      let change;
+      if(first && oldPending[b.id]){
+        const patch = Object.assign({}, stored); delete patch.plus;
+        change = { id: b.id, mode: 'edit', full: stored, patch: patch, plus: stored.plus || {} };
+      } else {
+        change = { id: b.id, mode: first ? 'first' : 'new', full: stored };
       }
-      attachBooksListener(booksRef);
-      goHome();
-    }).catch(err => {
-      console.warn('クラウドの読み込みに失敗しました', err);
-      showSyncBanner('クラウドに接続できません。この端末内の記録を表示しています。', true);
-      goHome();
+      out.push({ change: change, marks: marksOf(stored) });
     });
+    const s = JSON.parse(JSON.stringify(settingsNow())), sh = hashOf(s);
+    if(sh !== st.settings) out.push({ change: { id: '__settings', mode: first ? 'first' : 'edit', full: s }, settings: sh });
+    return out;
   }
+
+  async function callSync(key, changes, since){
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    try{
+      const res = await fetch(SB_URL + '/rest/v1/rpc/reading_log_sync', {
+        method: 'POST', cache: 'no-store', signal: ctrl.signal,
+        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_key: key, p_changes: changes, p_since: since, p_device: navigator.userAgent.slice(0, 110) })
+      });
+      if(!res.ok){
+        const text = await res.text().catch(() => '');
+        throw new Error(text.includes('bad key') ? 'bad key' : 'http ' + res.status);
+      }
+      return await res.json();
+    } finally { clearTimeout(timer); }
+  }
+
+  // 別の本と番号がぶつかったときは、この端末の本の番号を振り直す
+  function renumberBook(oldId){
+    const b = books.find(x => x.id === oldId);
+    if(!b) return;
+    nextIdNum = Math.max(nextIdNum, computeNextId()) + 100 + Math.floor(Math.random() * 400);
+    const newId = uid();
+    b.id = newId;
+    books.forEach(x => { if(x.connection && x.connection.id === oldId) x.connection.id = newId; });
+    delete cs().base[oldId];
+  }
+
+  // クラウドから届いた本を端末に入れる。入れ替えた冊数を返す
+  function applyRecords(records, first){
+    const st = cs();
+    const incoming = [];
+    let changed = 0;
+    records.forEach(r => {
+      if(r.id === '__settings'){
+        // 目標は、まだ何も決めていない端末にだけ戻す
+        const g = r.data && r.data.goals;
+        if(first && g && !goals.week && !goals.month && !goals.year){ Object.assign(goals, g); saveGoals(); }
+        return;
+      }
+      if(st.deletes.includes(r.id)) return;
+      const local = books.find(b => b.id === r.id);
+      // 送受信の間にこの端末で直した本は触らない（次の同期で、直した項目を送ってから受け取る）
+      if(local && st.base[r.id] && diffBook(JSON.parse(JSON.stringify(toStoredBook(local))), st.base[r.id])) return;
+      if(local && !st.base[r.id]) return;
+      if(r.deleted){
+        delete st.base[r.id];
+        if(local){ books = books.filter(b => b.id !== r.id); changed++; }
+        return;
+      }
+      if(!r.data || typeof r.data.title !== 'string' || !r.data.title) return;
+      incoming.push(Object.assign({}, r.data, { id: r.id }));
+    });
+    if(incoming.length){
+      migrateBooks(incoming).books.forEach(b => {
+        if(b.cover && !/^(https?:|data:image\/)/.test(b.cover)) b.cover = null;
+        const i = books.findIndex(x => x.id === b.id);
+        const marks = marksOf(JSON.parse(JSON.stringify(toStoredBook(b))));
+        if(i < 0){ books.push(b); changed++; }
+        else if(hashOf(marksOf(JSON.parse(JSON.stringify(toStoredBook(books[i]))))) !== hashOf(marks)){ books[i] = b; changed++; }
+        st.base[b.id] = marks;
+      });
+    }
+    return changed;
+  }
+
+  function refreshAfterSync(){
+    const activeId = document.querySelector('.app-screen.active')?.id;
+    if(activeId === 'screenList') renderList();
+    if(activeId === 'screenStats') renderStats();
+    if(activeId === 'screenHome') renderHome();
+    renderMini();
+    if(typeof refreshActive === 'function' && !formIsOpen()) refreshActive();
+  }
+
+  let syncRunning = false, syncAgain = false, syncTimer = null, syncedOnce = false;
+  function scheduleCloudBackup(){
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, 1500);
+  }
+  async function syncNow(){
+    const key = passKey();
+    if(!key || navigator.onLine === false) return;
+    // 手元で試すときは本番のクラウドに触らない
+    if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !window.__rlTestCloud) return;
+    if(!coversHydrated && !coverDbFailed){ scheduleCloudBackup(); return; }   // 表紙を戻す前は送らない
+    if(syncRunning){ syncAgain = true; return; }
+    syncRunning = true;
+    try{
+      const st = cs(), first = st.rev === null;
+      const items = collectChanges();
+      const chunks = [];
+      for(let i = 0; i < items.length; i += SYNC_CHUNK) chunks.push(items.slice(i, i + SYNC_CHUNK));
+      if(!chunks.length) chunks.push([]);
+      let result = null, conflicted = false;
+      for(let n = 0; n < chunks.length; n++){
+        const last = n === chunks.length - 1;
+        // 編集中は受け取らない（開いている画面の内容で上書きしてしまうため）。送るだけにする
+        const since = (last && !formIsOpen()) ? (st.rev === null ? 0 : st.rev) : null;
+        const res = await callSync(key, chunks[n].map(x => x.change), since);
+        const conflicts = res.conflicts || [];
+        chunks[n].forEach(x => {
+          const id = x.change.id;
+          if(conflicts.includes(id)){ renumberBook(id); conflicted = true; return; }
+          if(x.change.deleted){ st.deletes = st.deletes.filter(d => d !== id); delete st.base[id]; }
+          else if(x.settings){ st.settings = x.settings; }
+          else { st.base[id] = x.marks; }
+        });
+        if(since !== null) result = res;
+        saveCloudState();
+      }
+      let changed = 0;
+      if(result && !formIsOpen()){
+        changed = applyRecords(result.records || [], first);
+        st.rev = result.rev;
+        lsWrite(OLD_PENDING_KEY, null);
+        saveCloudState();
+      }
+      if(changed || conflicted){
+        nextIdNum = computeNextId();
+        syncCoversToDb();
+        writeLocalBooks();
+        saveCloudState();
+        refreshAfterSync();
+        if(changed && !first && syncedOnce) showToast('クラウドの変更を取り込みました（' + changed + '冊）');
+      }
+      if(conflicted) syncAgain = true;
+      hideSyncBanner();
+      if(result && !syncedOnce){
+        syncedOnce = true;
+        scheduleSavedBookReview();
+        v2OnReady();
+      }
+    }catch(e){
+      console.warn('同期に失敗しました', e);
+      if(e.message === 'bad key'){
+        lsWrite(PASS_OFF_KEY, '1');
+        currentUser = null;
+        showPassScreen('合言葉がちがうようです。もう一度入れてください。');
+      } else {
+        showSyncBanner('クラウドとの同期ができませんでした。書いた内容はこの端末に残っていて、自動でやり直します。', true);
+      }
+    } finally {
+      syncRunning = false;
+      if(syncAgain){ syncAgain = false; scheduleCloudBackup(); }
+    }
+  }
+
+  /* ---------- ほかの場所から呼ばれる入口 ---------- */
+  function cloudSetBook(book){
+    const st = cs();
+    if(st.deletes.includes(book.id)){ st.deletes = st.deletes.filter(d => d !== book.id); saveCloudState(); }
+    scheduleCloudBackup();
+  }
+  function cloudDeleteBook(id){
+    const st = cs();
+    if(!st.deletes.includes(id)) st.deletes.push(id);
+    delete st.base[id];
+    saveCloudState();
+    scheduleCloudBackup();
+  }
+  // ファイルから読み込んで丸ごと置き換えたとき
+  function cloudReplaceAllBooks(newBooks){
+    const st = cs();
+    const keep = new Set(newBooks.map(b => b.id));
+    Object.keys(st.base).forEach(id => { if(!keep.has(id)) cloudDeleteBook(id); });
+    newBooks.forEach(b => {
+      st.deletes = st.deletes.filter(d => d !== b.id);
+      if(st.base[b.id]) st.base[b.id] = { f: {}, p: {} };   // 読み込んだ内容を全部送る
+    });
+    saveCloudState();
+    scheduleCloudBackup();
+  }
+  function cloudSaveSettings(){ scheduleCloudBackup(); }
+
+  /* ---------- 合言葉の画面 ---------- */
   function showAuthError(msg){
     const el = document.getElementById('authError');
     el.querySelector('span:last-child').textContent = msg;
     el.classList.add('show');
   }
-  function clearAuthError(){
-    document.getElementById('authError').classList.remove('show');
-  }
-  function mapAuthError(err){
-    switch(err.code){
-      case 'auth/invalid-email': return 'メールアドレスの形式が正しくありません。';
-      case 'auth/user-not-found':
-      case 'auth/wrong-password':
-      case 'auth/invalid-credential': return 'メールアドレスまたはパスワードが正しくありません。';
-      case 'auth/email-already-in-use': return 'このメールアドレスは既に登録されています。ログインをお試しください。';
-      case 'auth/weak-password': return 'パスワードは6文字以上にしてください。';
-      case 'auth/missing-password': return 'パスワードを入れてください。';
-      case 'auth/missing-email': return 'メールアドレスを入れてください。';
-      case 'auth/too-many-requests': return '続けて失敗したため、しばらく止められています。数分おくか「パスワードを忘れたとき」から入り直してください。';
-      case 'auth/network-request-failed': return '通信できませんでした。電波の良い場所でもう一度お試しください。';
-      case 'auth/user-disabled': return 'このアカウントは使えない状態です。';
-      default: return '通信エラーが発生しました。もう一度お試しください。（' + (err && err.code || '不明') + '）';
-    }
-  }
-  /* 2026-11-27：ログインに成功しても画面が進まないことがあった。
-     ログイン状態の変化を受け取る処理が起動時の1回目しか動かない作りだったため。
-     いまは onAuthChanged が毎回受け取り、ボタンは押している間「つないでいます…」にする。
-     成功後も画面が変わらなければ、ここで直接ホームへ進める（念のための保険）。 */
-  // メールの見た目の揺れ（全角・前後の空白・大文字）をならす
-  const normEmail = s => String(s || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
-  function readAuthInputs(){
-    const emailEl = document.getElementById('authEmailInput');
-    const email = normEmail(emailEl.value);
-    emailEl.value = email;
-    return { email, password: document.getElementById('authPasswordInput').value };
-  }
-  function authBusy(on){
-    ['authLoginBtn', 'authSignupBtn'].forEach(id => {
-      const b = document.getElementById(id);
-      if(!b.dataset.label) b.dataset.label = b.textContent;
-      b.disabled = on;
-      b.textContent = on ? 'つないでいます…' : b.dataset.label;
-    });
-  }
-  function runAuth(kind){
-    if(!auth){
-      // オフライン表示から来たときは、Firebase を読み込み直してからもう一度押してもらう
-      showAuthError('クラウドに接続し直しています。数秒後にもう一度押してください。');
-      offlineFallback = true; handleBackOnline();
-      return;
-    }
+  function clearAuthError(){ document.getElementById('authError').classList.remove('show'); }
+  function showPassScreen(msg){
+    document.getElementById('authPassInput').value = '';
     clearAuthError();
-    const { email, password } = readAuthInputs();
-    if(!email){ showAuthError('メールアドレスを入れてください。'); return; }
-    if(!password){ showAuthError('パスワードを入れてください。'); return; }
-    authBusy(true);
-    const p = kind === 'signup' ? auth.createUserWithEmailAndPassword(email, password) : auth.signInWithEmailAndPassword(email, password);
-    p.then(cred => { if(cred && cred.user) handleAuthUser(cred.user); })
-      .catch(err => showAuthError(mapAuthError(err)))
-      .then(() => authBusy(false));
+    showScreen('Auth');
+    if(msg) showAuthError(msg);
   }
-  document.getElementById('authLoginBtn').addEventListener('click', () => runAuth('login'));
-  document.getElementById('authSignupBtn').addEventListener('click', () => runAuth('signup'));
-  document.getElementById('authPasswordInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing) runAuth('login'); });
-  document.getElementById('authResetBtn').addEventListener('click', () => {
-    if(!auth){ showAuthError('クラウドに接続できていません。少し待ってからもう一度押してください。'); return; }
-    const { email } = readAuthInputs();
-    if(!email){ showAuthError('先にメールアドレスを入れてから押してください。'); return; }
-    auth.sendPasswordResetEmail(email)
-      .then(() => { showAuthError('パスワードを決め直すメールを送りました（迷惑メールも確認してください）。'); })
-      .catch(err => showAuthError(mapAuthError(err)));
-  });
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    if(!currentUser){
-      // オフライン表示中、またはまだログインしていない状態からログイン画面へ
-      closeDataMenu();
-      document.getElementById('authEmailInput').value = '';
-      document.getElementById('authPasswordInput').value = '';
-      clearAuthError();
-      showScreen('Auth');
-      return;
+  let connecting = false;
+  async function connectWithPass(){
+    if(connecting) return;
+    const btn = document.getElementById('authLoginBtn');
+    const key = document.getElementById('authPassInput').value.trim();
+    clearAuthError();
+    if(!key){ showAuthError('合言葉を入れてください。'); return; }
+    connecting = true; btn.disabled = true; btn.textContent = 'つないでいます…';
+    try{
+      await callSync(key, [], null);   // 合言葉が合っているかだけ確かめる
+      lsWrite(PASS_KEY, key);
+      lsWrite(PASS_OFF_KEY, null);
+      currentUser = { connected: true };
+      goHome();
+      syncNow();
+    }catch(e){
+      showAuthError(e.message === 'bad key' ? '合言葉がちがうようです。' : '通信できませんでした。電波の良い場所でもう一度押してください。');
+    }finally{
+      connecting = false; btn.disabled = false; btn.textContent = 'つなぐ';
     }
-    if(confirm('ログアウトしますか？')){
-      closeDataMenu();
-      auth.signOut();
+  }
+  document.getElementById('authLoginBtn').addEventListener('click', connectWithPass);
+  document.getElementById('authPassInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); connectWithPass(); } });
+  document.getElementById('authSkipBtn').addEventListener('click', () => { lsWrite(PASS_OFF_KEY, '1'); currentUser = null; goHome(); });
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    if(!currentUser){ showPassScreen(); return; }
+    if(confirm('この端末の同期を止めますか？\n（この端末とクラウドの記録は消えません）')){
+      lsWrite(PASS_OFF_KEY, '1');
+      currentUser = null;
+      hideSyncBanner();
+      showPassScreen();
     }
   });
 
   /* =========================================================
      14. 初期化
-     ここが白画面・フリーズ対策の中心。
-     ・Firebase(CDN)の読み込みに失敗した場合、あるいは一定時間
-       （BOOT_TIMEOUT_MS）応答が無い場合は、例外で処理が止まらないよう
-       try/catchとタイムアウトの両方で捕捉し、この端末内の記録だけで
-       動く「オフラインモード」に自動で切り替える。
-     ・オフラインモードでもアプリとしては通常どおり使え、後から
-       メニュー「ログイン / 新規登録して同期する」で同期を再開できる。
+     まず端末の記録をすぐ表示し、クラウドとの同期は裏で行う
+     （通信できなくても、白画面や待ち時間にならない）。
   ========================================================= */
-  const BOOT_TIMEOUT_MS = 9000;
-  let firebaseAvailable = false;
-  let offlineFallback = false;   // 通信できずオフライン表示に切り替えた状態かどうか
-
   function showSyncBanner(text, isError){
     const banner = document.getElementById('syncBanner');
     document.getElementById('syncBannerText').textContent = text;
     banner.classList.toggle('error', !!isError);
     banner.classList.add('show');
   }
-  function hideSyncBanner(){
-    document.getElementById('syncBanner').classList.remove('show');
-  }
-  function enterOfflineMode(reason){
-    offlineFallback = true;
-    currentUser = null;
-    syncedUid = null;
-    if(unsubscribeBooksListener){ unsubscribeBooksListener(); unsubscribeBooksListener = null; }
-    goHome();
-    showSyncBanner(reason || 'クラウド同期に接続できません。この端末内の記録のみで表示しています。', true);
-  }
-
-  /* ---------- オンラインに戻ったときの自動同期 ----------
-     オフラインの間に書いたものは端末とクラウド控え(reading-log-pending-cloud)に
-     溜まっている。通信が戻ったら、こちらから何もしなくても送り直す。
-     Firebase自体を読み込めていなかった場合は、読み込みからやり直す。 */
-  function flushPendingCloud(){
-    if(!currentUser || !db || navigator.onLine === false) return;
-    const p = readPendingCloud();
-    const ids = Object.keys(p.set);
-    ids.forEach(id => {
-      const book = books.find(b => b.id === id);
-      if(book){ cloudSetBook(book); } else { clearPendingCloud('set', id, p.set[id]); }
-    });
-    Object.keys(p.del).forEach(id => cloudDeleteBook(id));
-    if(ids.length || Object.keys(p.del).length){
-      showSyncBanner('オンラインに戻りました。オフライン中の記録をクラウドへ送っています。', false);
-      setTimeout(hideSyncBanner, 4000);
-    }
-  }
-  function loadFirebaseScripts(){
-    const base = 'https://www.gstatic.com/firebasejs/10.13.2/';
-    const files = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
-    return files.reduce((chain, name) => chain.then(() => new Promise((resolve, reject) => {
-      const el = document.createElement('script');
-      el.src = base + name;
-      el.onload = resolve;
-      el.onerror = reject;
-      document.body.appendChild(el);
-    })), Promise.resolve());
-  }
-  let reconnecting = false;
-  function handleBackOnline(){
-    if(navigator.onLine === false) return;
-    if(firebaseAvailable && currentUser){ flushPendingCloud(); return; }
-    if(!offlineFallback || reconnecting) return;   // 自分でログアウトしている場合などは何もしない
-    reconnecting = true;
-    hideSyncBanner();
-    const done = () => { reconnecting = false; };
-    if(typeof firebase === 'undefined'){
-      loadFirebaseScripts().then(() => { offlineFallback = false; bootApp(); }).catch(done).then(done);
-    } else {
-      offlineFallback = false;
-      bootApp();
-      done();
-    }
-  }
-  window.addEventListener('online', handleBackOnline);
-  document.addEventListener('visibilitychange', () => {
-    if(document.visibilityState === 'visible') handleBackOnline();
-  });
-
-  let authUnsub = null;
-  let syncedUid = null;   // いまクラウドとつないでいるアカウント（同じ人で二重に始めない）
-  function handleAuthUser(user){
-    currentUser = user;
-    offlineFallback = false;
-    hideSyncBanner();
-    if(syncedUid === user.uid){
-      if(document.getElementById('screenAuth').classList.contains('active')) goHome();
-      return;
-    }
-    syncedUid = user.uid;
-    startCloudSync(user);
-    flushPendingCloud();
-  }
-  function handleAuthSignedOut(){
-    currentUser = null;
-    syncedUid = null;
-    if(unsubscribeBooksListener){ unsubscribeBooksListener(); unsubscribeBooksListener = null; }
-    document.getElementById('authEmailInput').value = '';
-    document.getElementById('authPasswordInput').value = '';
-    clearAuthError();
-    showScreen('Auth');
+  function hideSyncBanner(){ document.getElementById('syncBanner').classList.remove('show'); }
+  function takeKeyFromLink(){
+    const m = location.hash.match(/[#&]k=([^&]+)/);
+    if(!m) return;
+    lsWrite(PASS_KEY, decodeURIComponent(m[1]));
+    lsWrite(PASS_OFF_KEY, null);
+    history.replaceState(null, '', location.pathname + location.search);
   }
   function bootApp(){
-    let settled = false;
-    const bootTimeout = setTimeout(() => {
-      if(settled) return;
-      settled = true;
-      enterOfflineMode('通信に時間がかかっているため、この端末内の記録を表示しています。電波の良い場所でメニューからログインすると同期を再開できます。');
-    }, BOOT_TIMEOUT_MS);
-
-    // 機内モードなどで最初から通信できないときは、9秒待たずにすぐ使える状態にする
-    if(navigator.onLine === false){
-      clearTimeout(bootTimeout);
-      settled = true;
-      enterOfflineMode('オフラインです。この端末内の記録で読み書きできます。書いた内容はオンラインに戻ると自動でクラウドへ送られます。');
-      return;
-    }
-    if(typeof firebase === 'undefined'){
-      clearTimeout(bootTimeout);
-      settled = true;
-      enterOfflineMode('クラウド同期の読み込みに失敗しました。この端末内の記録のみで表示しています。');
-      return;
-    }
-    try{
-      // オフラインから復帰してもう一度ここを通ることがあるので、二重に初期化しない
-      if(!firebase.apps || !firebase.apps.length) firebase.initializeApp(firebaseConfig);
-      auth = firebase.auth();
-      db = firebase.firestore();
-      firebaseAvailable = true;
-    }catch(e){
-      console.warn('Firebaseの初期化に失敗しました', e);
-      clearTimeout(bootTimeout);
-      settled = true;
-      enterOfflineMode('クラウド同期の初期化に失敗しました。この端末内の記録のみで表示しています。');
-      return;
-    }
-
-    // 前に付けた受け取り口があれば外す（オフラインから戻るたびに増えないように）
-    if(authUnsub){ try{ authUnsub(); }catch(e){} authUnsub = null; }
-    authUnsub = auth.onAuthStateChanged(user => {
-      if(!settled){
-        settled = true;
-        clearTimeout(bootTimeout);
-      } else if(offlineFallback && !user){
-        return;   // 時間切れでオフライン表示にした後に「未ログイン」が届いても、画面は変えない
-      }
-      if(user){ handleAuthUser(user); }
-      else { handleAuthSignedOut(); }
-    }, err => {
-      if(settled) return;
-      settled = true;
-      clearTimeout(bootTimeout);
-      console.warn('認証状態の確認に失敗しました', err);
-      enterOfflineMode();
-    });
+    takeKeyFromLink();
+    currentUser = passKey() ? { connected: true } : null;
+    goHome();
+    if(!currentUser && !lsRead(PASS_OFF_KEY)){ showPassScreen(); return; }
+    if(navigator.onLine === false) showSyncBanner('オフラインです。この端末で読み書きできます。オンラインに戻ると自動でクラウドへ送ります。', false);
+    syncNow();
   }
+  window.addEventListener('online', () => { hideSyncBanner(); syncNow(); });
+  document.addEventListener('visibilitychange', () => { document.visibilityState === 'visible' ? syncNow() : scheduleCloudBackup(); });
+  window.addEventListener('hashchange', () => { if(/[#&]k=/.test(location.hash)){ takeKeyFromLink(); currentUser = { connected: true }; goHome(); syncNow(); } });
+  setInterval(() => { if(document.visibilityState === 'visible') syncNow(); }, SYNC_EVERY_MS);
+
   /* =========================================================
      12. 本の情報の自動入力（バーコード読み取り／タイトル検索）
      書誌は国立国会図書館サーチ(NDL)を主に使い、見つからなければ
@@ -10356,7 +10064,9 @@
   // 表紙を IndexedDB から戻してから始める（戻す前にクラウドと同期して表紙を消さないため）。
   // 万一 IndexedDB が返ってこなくても、2.5秒で先へ進む（そのあいだ表紙は消さない設計）
   requestPersistentStorage();
-  Promise.race([hydrateCovers(), new Promise(r => setTimeout(r, 2500))]).then(() => bootApp());
+  // v2.js・v3.js が読み込まれた後に始める
+  const scriptsReady = new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  Promise.race([hydrateCovers(), new Promise(r => setTimeout(r, 2500))]).then(() => scriptsReady).then(() => bootApp());
 </script>
 <script src="v2.js"></script>
 <script src="v3.js"></script>
