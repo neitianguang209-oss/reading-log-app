@@ -3014,9 +3014,16 @@
       : '<div class="book-status-dot" style="background:' + statusColorMap[b.status] + '"></div>';
     return mark + ratingHTML + stateHTML;
   }
+  // 本棚の列の数。画面の幅で変える（v3.css の「大きい画面」と同じ区切りにする）
+  const SHELF_WIDE = [[1100, 7], [700, 5]];
+  const shelfCols = () => (SHELF_WIDE.find(([w]) => window.matchMedia('(min-width:' + w + 'px) and (min-height:500px)').matches) || [0, 3])[1];
+  SHELF_WIDE.forEach(([w]) => window.matchMedia('(min-width:' + w + 'px) and (min-height:500px)').addEventListener('change', () => {
+    if(document.getElementById('screenList').classList.contains('active')) renderList();
+  }));
   // 段の途中で本が終わったとき、残りの場所にも棚板だけ置いて段の端まで続ける
   function fillShelfRow(grid){
-    const rest = (3 - grid.children.length % 3) % 3;
+    const cols = shelfCols();
+    const rest = (cols - grid.children.length % cols) % cols;
     for(let i = 0; i < rest; i++){
       const filler = document.createElement('div');
       filler.className = 'shelf-filler';

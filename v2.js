@@ -1095,6 +1095,51 @@ function ledgerMoneyHTML(b){
   if(s) lines.push('<div class="sold"><span>売却済み 手取り' + signedYen(s.net) + '</span><span>（販売' + num(s.price) + '円</span><span>−手数料' + num(s.fee) + '円</span><span>−送料' + num(s.ship) + '円）</span></div>');
   return lines.join('');
 }
+// 通帳からまとめて入れる：読み終わった本のうち、購入金額がまだの本をその場で入れる
+function moneyEntryHTML(){
+  const list = doneList().slice().sort((a, b) => sortTimeOf(b) - sortTimeOf(a));
+  if(!list.length) return '';
+  const todo = list.filter(b => !hasPaid(b));
+  const shown = (ui.moneyAll ? list : todo).slice(0, ui.moneyShow || 8);
+  const rest = (ui.moneyAll ? list : todo).length - shown.length;
+  const row = b => {
+    const p = plusOf(b), s = soldOf(b);
+    return '<div class="money-row"><button type="button" class="t" data-open="' + esc(b.id) + '">' + esc(oneLine(b.title)) + '</button>' +
+      '<div class="money-ops"><label><span>払った額</span><input class="v2-input" type="number" inputmode="numeric" min="0" data-paid="' + esc(b.id) + '" value="' + esc(hasPaid(b) ? p.paid : '') + '" placeholder="円"></label>' +
+      (p.price ? '<button type="button" class="v2-btn small" data-paid-price="' + esc(b.id) + '">定価 ' + num(p.price) + '</button>' : '') +
+      '<button type="button" class="v2-btn small quiet" data-paid-zero="' + esc(b.id) + '">もらった</button>' +
+      '<button type="button" class="v2-btn small quiet" data-sold-open="' + esc(b.id) + '">' + (s ? '売却 ' + signedYen(s.net) : '売った') + '</button></div></div>';
+  };
+  return '<details class="v2-card money-entry" data-money-box' + (ui.moneyOpen ? ' open' : '') + '><summary>購入金額・売却を入れる<small>' + (todo.length ? '購入金額がまだ ' + todo.length + '冊' : 'ぜんぶ入っています') + '</small></summary>' +
+    '<div class="v2-sub" style="margin:8px 0">金額を入れて欄の外を押すと保存されます。分からない本は空のままで大丈夫です。</div>' +
+    (shown.length ? shown.map(row).join('') : '<div class="v2-sub">入れる本はありません。</div>') +
+    (rest > 0 ? '<button type="button" class="v2-link" data-money-more style="width:100%">もっと見る（あと' + rest + '冊）</button>' : '') +
+    '<button type="button" class="v2-link" data-money-all style="width:100%">' + (ui.moneyAll ? '未入力の本だけ見る' : '入力済みの本も見る') + '</button></details>';
+}
+// 保存して、見ている場所を変えずに描き直す
+function saveMoney(id, change){
+  const keep = $('screenStats').scrollTop;
+  ui.moneyOpen = true;
+  updateBook(id, change);
+  renderRecord();
+  $('screenStats').scrollTop = keep;
+}
+$('recBody').addEventListener('change', e => {
+  const id = e.target.dataset && e.target.dataset.paid;
+  if(!id) return;
+  const raw = e.target.value.trim(), v = parseInt(raw, 10);
+  // 打っている途中の次の欄を消さないよう、少し待ってから保存して描き直す
+  setTimeout(() => {
+    const next = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.paid : '';
+    const typed = next ? document.activeElement.value : '';
+    saveMoney(id, p => { if(raw !== '' && v >= 0) p.paid = v; else delete p.paid; });
+    if(next){
+      const el = $('recBody').querySelector('[data-paid="' + next + '"]');
+      if(el){ if(typed) el.value = typed; el.focus({ preventScroll: true }); }
+    }
+    showToast('保存しました');
+  }, 50);
+});
 function bankHTML(){
   const rows = ledger();
   const missing = doneList().filter(b => !plusOf(b).price).sort((a, b) => sortTimeOf(b) - sortTimeOf(a));
@@ -1119,6 +1164,7 @@ function bankHTML(){
   const genres = genreRows(rows.map(r => r.book), b => plusOf(b).price, yen);
   return '<div class="bank" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書資産</span><span>' + rows.length + '冊</span></div><div class="bal">' + num(total) + '<small>円</small></div>' +
     '<div class="k" style="justify-content:flex-start;gap:16px;margin-top:6px"><span>今月 +' + num(month) + '</span><span>今年 +' + num(year) + '</span></div>' + frogSVG() + moneySummaryHTML(moneyTotals(doneList())) + '</div>' +
+    moneyEntryHTML() +
     (missing.length ? '<details class="v2-card"' + (rows.length ? '' : ' open') + '><summary style="cursor:pointer;font-size:13.5px;font-weight:700">定価が未登録の本　' + missing.length + '冊</summary><div class="v2-sub" style="margin:8px 0">金額が分からない本は合計に入りません（推測はしません）。</div>' +
       missing.map(b => '<div class="price-row"><span class="t">' + esc(oneLine(b.title)) + '</span><button type="button" class="v2-btn small" data-price="' + esc(b.id) + '">定価を入れる</button></div>').join('') + '</details>' : '') +
     (lines.length ? '<div class="v2-card passbook"><table class="ledger"><tr><th class="dt">読了日</th><th>書名</th><th class="amt">定価</th><th class="bl">合計</th></tr>' + trs + '</table>' +
@@ -1136,9 +1182,16 @@ $('recTabs').addEventListener('click', e => {
 $('recBody').addEventListener('click', e => {
   if(e.target.closest('#genreBulkBtn')){ runGenreBulk(); return; }
   if(e.target.closest('#recallAgainBtn')){ const keep = $('screenStats').scrollTop; renderRecord(); $('screenStats').scrollTop = keep; return; }
-  const t = e.target.closest('[data-cal],[data-day],[data-open],[data-open-book],[data-period],[data-step],[data-trend],[data-price],[data-bank-more],[data-author],[data-genre-major]');
+  const summary = e.target.closest('[data-money-box] > summary');
+  if(summary){ ui.moneyOpen = !summary.parentElement.open; return; }
+  const t = e.target.closest('[data-cal],[data-day],[data-open],[data-open-book],[data-period],[data-step],[data-trend],[data-price],[data-bank-more],[data-author],[data-genre-major],[data-paid-price],[data-paid-zero],[data-sold-open],[data-money-more],[data-money-all]');
   if(!t) return;
   const d = t.dataset;
+  if(d.paidPrice){ const b = bookById(d.paidPrice); if(b) saveMoney(d.paidPrice, p => { p.paid = plusOf(b).price; }); return; }
+  if(d.paidZero){ saveMoney(d.paidZero, p => { p.paid = 0; }); return; }
+  if(d.soldOpen){ ui.moneyOpen = true; openSoldSheet(d.soldOpen); return; }
+  if(t.hasAttribute('data-money-more')) ui.moneyShow = (ui.moneyShow || 8) + 20;
+  if(t.hasAttribute('data-money-all')){ ui.moneyAll = !ui.moneyAll; ui.moneyShow = 8; }
   if(d.open || d.openBook){ openDetail(d.open || d.openBook); return; }
   if(d.price){ openPriceSheet(d.price); return; }
   if(d.author){ showAuthor(d.author); return; }
