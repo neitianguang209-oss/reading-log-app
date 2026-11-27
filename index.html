@@ -1416,7 +1416,7 @@
       <p class="cover-hint" style="margin-bottom:20px;">家計簿・就活アプリと同じ合言葉を入れると、記録がクラウドに保存され、他の端末と自動でそろいます。この端末では1回だけで大丈夫です。</p>
 
       <label class="field-label first">合言葉</label>
-      <input type="password" id="authPassInput" placeholder="合言葉" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <input type="password" id="authPassInput" placeholder="合言葉（リンクを貼ってもOK）" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 
       <div class="field-msg error" id="authError" style="margin-top:10px;">
         <span>⚠</span><span></span>
@@ -7175,11 +7175,16 @@
     showScreen('Auth');
     if(msg) showAuthError(msg);
   }
+  // 合言葉そのものでも、合言葉入りのリンク(…#k=…)を丸ごと貼っても通るように
+  function keyFromInput(v){
+    const s = String(v || '').trim(), m = s.match(/[#&]k=([^&\s]+)/);
+    try{ return m ? decodeURIComponent(m[1]) : s; }catch(e){ return s; }
+  }
   let connecting = false;
   async function connectWithPass(){
     if(connecting) return;
     const btn = document.getElementById('authLoginBtn');
-    const key = document.getElementById('authPassInput').value.trim();
+    const key = keyFromInput(document.getElementById('authPassInput').value);
     clearAuthError();
     if(!key){ showAuthError('合言葉を入れてください。'); return; }
     connecting = true; btn.disabled = true; btn.textContent = 'つないでいます…';
