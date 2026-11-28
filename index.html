@@ -1378,6 +1378,7 @@
 </style>
 <link rel="stylesheet" href="v2.css">
 <link rel="stylesheet" href="v3.css">
+<link rel="stylesheet" href="v4.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -3006,6 +3007,8 @@
       stateHTML = '<div class="book-state-mini">ステイ</div>';
     } else if(b.status === 'tsundoku'){
       stateHTML = '<div class="book-state-mini">積読</div>';
+    } else if(typeof phaseOf === 'function' && phaseOf(b) && phaseOf(b) !== 'complete'){
+      stateHTML = '<div class="book-state-mini">' + phaseLabel(phaseOf(b)) + '</div>';   // 読了後、読書メモが残っている本
     }
     // 読みかけの本(読書中・ステイ)には、しおり紐を挟んでおく
     // 紐のふちは生成りの細い線で囲み、赤や黄土の表紙の上でも見分けられるようにする
@@ -10082,6 +10085,7 @@
 </script>
 <script src="v2.js"></script>
 <script src="v3.js"></script>
+<script src="v4.js"></script>
 
 </body>
 </html>

@@ -1,0 +1,69 @@
+/* v4（2026-11-28）：読書中のなかま・暗い幕・時間の内訳・読了後の段階 */
+
+/* 読書中のなかま */
+.mascot-btn{ border:none; background:none; padding:0; margin-top:auto; cursor:pointer; }
+.mascot-btn .mascot{ display:block; width:170px; height:185px; }
+.mascot .m-head{ transform-origin:100px 90px; animation:m-nod 7s ease-in-out infinite; }
+.mascot .m-eye{ transform-box:fill-box; transform-origin:center; animation:m-blink 4.6s infinite; }
+.mascot .m-page{ transform-origin:100px 125px; animation:m-turn 6s ease-in-out infinite; opacity:0; }
+.mascot-btn.rest .mascot *{ animation-play-state:paused; }
+@keyframes m-nod{ 0%,35%,100%{ transform:rotate(0); } 50%,60%{ transform:rotate(-4deg); } 75%,85%{ transform:rotate(3deg); } }
+@keyframes m-blink{ 0%,92%,100%{ transform:scaleY(1); } 95%{ transform:scaleY(.1); } }
+@keyframes m-turn{ 0%,70%{ transform:scaleX(1); opacity:0; } 72%{ transform:scaleX(1); opacity:1; } 92%{ transform:scaleX(-1); opacity:1; } 96%,100%{ transform:scaleX(-1); opacity:0; } }
+@media (prefers-reduced-motion:reduce){ .mascot *{ animation:none !important; } }
+@media (max-height:760px){ .mascot-btn .mascot{ width:112px; height:122px; } }
+
+/* 読書中の暗い幕（読書の画面より上、シートより下） */
+.dim-veil{ position:absolute; inset:0; z-index:25; display:none; align-items:flex-end; justify-content:center; width:100%; border:none; margin:0; padding:0 0 calc(34px + env(safe-area-inset-bottom)); background:rgba(0,0,0,.88); cursor:pointer; }
+.dim-veil.show{ display:flex; animation:dim-in .8s ease; }
+.dim-veil span{ color:rgba(255,255,255,.4); font:inherit; font-size:12.5px; }
+@keyframes dim-in{ from{ opacity:0; } to{ opacity:1; } }
+
+/* 時間の足し引き（ちょい読み） */
+.nudge-secs{ display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:300px; margin-top:4px; }
+.nudge-secs button{ border:1px solid var(--line-strong); background:var(--surface); color:var(--ink); border-radius:var(--pill); font:inherit; font-size:16px; font-weight:700; padding:12px 0; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+.nudge-secs button:active{ background:var(--accent-tint); }
+
+/* 押した瞬間に種類を選んで測り始める */
+.kind-btns{ grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.reading-btns .kind-btns .v2-btn{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:13px 2px; border-radius:var(--radius); }
+.kind-btns small{ font-size:10.5px; font-weight:400; opacity:.8; }
+.kind-hint{ grid-column:1 / -1; }
+
+.read-count{ font-size:18px; font-weight:700; }
+
+/* 時間の内訳 */
+.time-bar{ display:flex; width:100%; height:12px; border-radius:var(--pill); overflow:hidden; background:var(--surface-alt); margin:2px 0 6px; }
+.time-bar i{ display:block; height:100%; }
+.time-line{ display:grid; grid-template-columns:10px 1fr auto 38px; align-items:center; gap:8px; font-size:13px; padding:6px 0; text-align:left; }
+.time-line i{ width:10px; height:10px; border-radius:50%; }
+.time-line small{ font-size:11.5px; color:var(--ink-faint); text-align:right; }
+.time-line.total{ border-top:1px solid var(--line); font-weight:700; }
+.time-book{ display:grid; grid-template-columns:1fr auto; gap:5px 10px; width:100%; border:none; border-top:1px solid var(--line); background:none; color:var(--ink); font:inherit; text-align:left; padding:10px 0 4px; cursor:pointer; }
+.time-book b{ font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.time-book span.num{ font-size:12px; color:var(--ink-soft); }
+.time-book .time-bar{ grid-column:1 / -1; height:7px; }
+
+/* 読了後の段階 */
+.phase-box{ margin-bottom:12px; text-align:right; }
+.phase-steps{ display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+.phase-steps button{ border:1px solid var(--line); background:var(--surface-raised); color:var(--ink-faint); border-radius:var(--pill); font:inherit; font-size:12px; padding:8px 0; white-space:nowrap; cursor:pointer; }
+.phase-steps button.past{ color:var(--accent); border-color:var(--accent-line); background:var(--accent-tint); }
+.phase-steps button.on{ background:var(--accent); border-color:var(--accent); color:var(--paper); font-weight:700; }
+.phase-tag{ display:inline-block; font-size:11px; font-weight:700; border-radius:var(--pill); padding:0 8px; background:var(--accent-tint); color:var(--accent-deep); }
+
+/* ホームの声かけ */
+.nudge{ display:flex; align-items:center; gap:12px; border:1px solid var(--accent-line); }
+.nudge .mascot{ flex:0 0 auto; width:74px; height:80px; }
+.nudge-body{ flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+.nudge-body > b{ font-size:15.5px; }
+.nudge-body > span{ font-size:12px; color:var(--ink-soft); overflow-wrap:anywhere; cursor:pointer; }
+.nudge-body > div{ display:flex; flex-wrap:wrap; gap:8px; }
+.nudge{ margin-bottom:40px; }
+.reading-overlay.aside .mascot-btn .mascot{ width:104px; height:113px; }
+.reading-overlay.aside .read-page{ padding:6px 12px; margin-top:8px; }
+.reading-overlay.aside .reading-time{ font-size:42px; margin:8px 0 2px; }
+.reading-overlay.aside .reading-btns{ padding-top:10px; }
+.reading-overlay.aside .reading-btns .v2-btn{ padding:12px 2px; }
+.reading-overlay{ z-index:24; }
+@media (max-height:700px){ .reading-overlay.aside .mascot-btn{ display:none; } }
