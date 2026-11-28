@@ -565,13 +565,57 @@ async function wikiExtract(host, word, intro){
     return (Object.values(pages)[0] || {}).extract || '';
   } finally { clearTimeout(timer); }
 }
+const lookLink = (label, url) => '<a class="v2-btn small" href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
+// 調べた結果の欄（言葉の下に「意味」「画像」の切り替え）。待つ間に別の言葉やタブに移っていたら描かない
+function drawLook(word, tab, html){
+  const el = $('lookResult');
+  if(!el || ui.lookShown !== word || (ui.lookTab || 'mean') !== tab) return;
+  const btn = (key, label) => '<button type="button" data-r="tab" data-t="' + key + '"' + (key === tab ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + label + '</button>';
+  el.innerHTML = '<b>' + esc(word) + '</b><div class="look-seg">' + btn('mean', '意味') + btn('img', '画像') + '</div>' + html;
+}
+// 画像：ウィキペディアの見出しの絵を先頭に、続けてウィキメディア（画像置き場）の検索結果
+async function wikiImages(word){
+  const get = async (host, params) => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try{
+      const res = await fetch('https://' + host + '/w/api.php?action=query&format=json&origin=*&' + params, { signal: ctl.signal });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      return Object.values(((await res.json()).query || {}).pages || {});
+    } finally { clearTimeout(timer); }
+  };
+  const got = await Promise.allSettled([
+    get('ja.wikipedia.org', 'redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=500&titles=' + encodeURIComponent(word)),
+    get('commons.wikimedia.org', 'generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=' + encodeURIComponent(word + ' filetype:bitmap|drawing') + '&prop=imageinfo&iiprop=url&iiurlwidth=500')
+  ]);
+  if(got.every(g => g.status === 'rejected')) throw new Error('offline');
+  const list = [];
+  (got[0].value || []).forEach(p => { if(p.thumbnail) list.push({ name: p.pageimage || '', src: p.thumbnail.source, page: 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(p.title) }); });
+  (got[1].value || []).sort((a, b) => a.index - b.index).forEach(p => {
+    const info = (p.imageinfo || [])[0];
+    const name = String(p.title || '').replace(/^[^:]+:/, '').replace(/ /g, '_');
+    if(info && info.thumburl && !list.some(x => x.name === name)) list.push({ name, src: info.thumburl, page: info.descriptionurl });
+  });
+  return list.slice(0, 12);
+}
+async function showImages(word){
+  // Googleの画像は他のアプリの中に表示できないので、開くボタンを一番上に置く
+  const google = '<div class="look-links top">' + lookLink('Google 画像で見る', 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(word)) + '</div>';
+  drawLook(word, 'img', google + '<div class="v2-sub">画像を探しています…</div>');
+  let list;
+  try{ list = await wikiImages(word); }
+  catch(e){ drawLook(word, 'img', google + '<div class="v2-sub">画像を取り込めませんでした（通信を確かめてください）。</div>'); return; }
+  const pic = x => '<figure class="look-pic"><button type="button" data-r="zoom" aria-label="大きくする・戻す"><img src="' + esc(x.src) + '" alt="' + esc(word) + 'の画像" loading="lazy" referrerpolicy="no-referrer"></button><a href="' + esc(x.page) + '" target="_blank" rel="noopener">この画像の説明を見る</a></figure>';
+  drawLook(word, 'img', google + (list.length
+    ? '<div class="look-pics">' + list.map(pic).join('') + '</div><div class="v2-sub">ウィキメディアの画像です。押すと大きくなります。違う絵が混ざるときは Google 画像へ。</div>'
+    : '<div class="v2-sub">ここでは画像が見つかりませんでした。上のボタンで調べられます。</div>'));
+}
 async function showMeaning(word){
   ui.lookShown = word;
+  if(ui.lookTab === 'img') return showImages(word);
   const q = encodeURIComponent(word);
-  const link = (label, url) => '<a class="v2-btn small" href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
-  const links = '<div class="look-links">' + link('Google', 'https://www.google.com/search?q=' + q + '+%E6%84%8F%E5%91%B3') +
-    link('コトバンク', 'https://kotobank.jp/search?q=' + q) + link('Weblio', 'https://www.weblio.jp/content/' + q) + '</div>';
-  const draw = html => { const el = $('lookResult'); if(el && ui.lookShown === word) el.innerHTML = '<b>' + esc(word) + '</b>' + html + links; };
+  const links = '<div class="look-links">' + lookLink('Google', 'https://www.google.com/search?q=' + q + '+%E6%84%8F%E5%91%B3') +
+    lookLink('コトバンク', 'https://kotobank.jp/search?q=' + q) + lookLink('Weblio', 'https://www.weblio.jp/content/' + q) + '</div>';
+  const draw = html => drawLook(word, 'mean', html + links);
   draw('<div class="v2-sub">意味を調べています…</div>');
   const got = await Promise.allSettled([wikiExtract('ja.wiktionary.org', word), wikiExtract('ja.wikipedia.org', word, true)]);
   const dict = got[0].status === 'fulfilled' ? japanesePart(got[0].value) : '';
@@ -587,8 +631,14 @@ $('readingOverlay').addEventListener('submit', e => {
   if(!w) return;
   addWord(w);
   input.value = ''; input.blur();
+  ui.lookTab = 'mean';   // 新しい言葉はまず意味から
   showMeaning(w);
 });
+// 読み込めなかった画像は枠ごと消す
+$('readingOverlay').addEventListener('error', e => {
+  const fig = e.target.closest && e.target.closest('.look-pic');
+  if(fig) fig.remove();
+}, true);
 /* ---------- ちょい読み（元の本は止めて、別の本を短い1回として記録する） ---------- */
 function openAsideSheet(){
   const s = activeSession;
@@ -656,6 +706,8 @@ $('readingOverlay').addEventListener('click', e => {
   else if(act === 'aside') openAsideSheet();
   else if(act === 'back') finishAside();
   else if(act === 'again'){ const x = (activeSession.words || [])[t.dataset.i]; if(x) showMeaning(x.w); }
+  else if(act === 'tab'){ ui.lookTab = t.dataset.t; showMeaning(ui.lookShown); }
+  else if(act === 'zoom') t.parentNode.classList.toggle('big');
   else if(act === 'unword'){
     activeSession.words = (activeSession.words || []).filter((x, i) => i !== Number(t.dataset.i));
     writeJSON(SESSION_KEY, activeSession);
