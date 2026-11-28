@@ -16,12 +16,12 @@ const SESSION_KEY = 'reading-log-active-session';
 const DRAFT_KEY = 'reading-log-memo-draft';
 const NOTE_TYPES = [['thought', '感想'], ['quote', '印象に残った文章'], ['learn', '学び'], ['question', '疑問'], ['lookup', '後で調べたい'], ['idea', '考えたこと'], ['try', '実生活で試したい'], ['summary', '読了後の総括'], ['other', 'その他']];
 const noteTypeLabel = t => (NOTE_TYPES.find(x => x[0] === t) || ['', 'メモ'])[1];
-const BANK_COLORS = [['orange', '#E87400'], ['yellow', '#D99400'], ['green', '#00A046'], ['teal', '#007F86'], ['sky', '#0D96CC'], ['blue', '#2A62D9'], ['purple', '#6C55E0'], ['pink', '#E8458F'], ['red', '#E5383F'], ['mono', '#2B2B2B']];
+const BANK_COLORS = [['orange', '#E5A052'], ['yellow', '#D4AA3C'], ['green', '#66BA84'], ['teal', '#5FB0AA'], ['sky', '#62AFD3'], ['blue', '#6296BF'], ['purple', '#AC8BCF'], ['pink', '#DB6A91'], ['red', '#DF7B73'], ['mono', '#77726C']];
 // 前の6色の名前は、近い新しい色に読み替える
 const OLD_COLORS = { graphite: 'mono', indigo: 'blue', terra: 'red', ochre: 'yellow', plum: 'purple' };
 // ジャンルごとの色（本棚の絞り込み・グラフ・積み上がった本で使う）
-const GENRE_COLORS = { novel: '#FF4950', nonfiction: '#007F86', liberal: '#1586CC', business: '#00A046', selfhelp: '#F07F00' };
-const SUB_COLORS = ['#7A6BE0', '#E8458F', '#A9673C', '#0D96CC', '#D99400'];
+const GENRE_COLORS = { novel: '#DB6A91', nonfiction: '#5FB0AA', liberal: '#6296BF', business: '#66BA84', selfhelp: '#E5A052' };
+const SUB_COLORS = ['#AC8BCF', '#DF7B73', '#B99272', '#62AFD3', '#D4AA3C'];
 function genreColor(id){
   if(GENRE_COLORS[id]) return GENRE_COLORS[id];
   if(!id) return '#8C8984';
@@ -179,7 +179,7 @@ function applySettings(){
   const theme = settings.theme === 'system' ? (darkQuery && !darkQuery.matches ? 'light' : 'dark') : settings.theme;
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.content = theme === 'light' ? '#F2F2F0' : '#000000';
+  if(meta) meta.content = theme === 'light' ? '#F8F7F2' : '#000000';
   document.documentElement.dataset.color = settings.bank;
   document.body.classList.toggle('no-frog', !settings.frog);
 }
@@ -472,14 +472,14 @@ function renderReading(){
   const looked = lookupSummary([activeSession]);
   const btn = (act, label, off, fill) => '<button type="button" class="v2-btn' + (fill ? ' fill' : '') + '" data-r="' + act + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
   const memoDone = !!b && b.status === 'done';   // 読了した本は、メモを一番目立たせる
-  const state = lookOnly ? '調べもの・一時停止中' : memo ? 'メモ・' + PASS_LABEL[activeSession.pass] + (paused ? '・一時停止中' : '') :
+  const state = lookOnly ? '調べもの・一時停止中' : memo ? MEMO_TIME + (paused ? '・一時停止中' : '') :
     aside ? 'ちょい読み' + (paused ? '・一時停止中' : '中…') : ready ? '開始前' : paused ? '一時停止中' : '読書中…';
   const kindBtn = (k, label, sub, fill) => '<button type="button" class="v2-btn' + (fill ? ' fill' : '') + '" data-r="kind" data-k="' + k + '">' + label + '<small>' + sub + '</small></button>';
   const buttons = ready
-    ? '<div class="v2-sub kind-hint">何の時間？ 押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '1周目', !memoDone) + kindBtn('memo', 'メモ', '2・3周目', memoDone) + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
+    ? '<div class="v2-sub kind-hint">何の時間？ 押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '本を読む', !memoDone) + (memoDone ? kindBtn('memo', 'メモ', '感想・付箋', true) : '') + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
     : lookOnly ? btn('lookup', '再開', false, true) + btn('end', '終える')
     : btn('start', '再開', !paused, paused) + btn('pause', '一時停止', paused) + btn('lookup', '調べる') + btn('quote', memo ? '付箋を記録' : '引用') +
-      (memo ? (activeSession.pass === 2 ? '<button type="button" class="v2-btn wide" data-r="pass">記録（3周目）へ進む</button>' : '') + '<button type="button" class="v2-btn' + (paused ? '' : ' fill') + ' wide" data-r="end">メモを終える</button>'
+      (memo ? '<button type="button" class="v2-btn' + (paused ? '' : ' fill') + ' wide" data-r="end">メモを終える</button>'
         : aside ? '<button type="button" class="v2-btn fill wide" data-r="back">記録して『' + esc(main ? oneLine(main.title) : '元の本') + '』に戻る</button>'
         : btn('aside', '別の本をちょい読み') + btn('end', '読書終了', false, !paused));
   el.innerHTML = '<button type="button" class="v2-btn quiet small close" data-r="close">' + (ready ? 'やめる' : '閉じる（計測は続きます）') + '</button>' +
@@ -733,7 +733,6 @@ $('readingOverlay').addEventListener('click', e => {
   else if(act === 'end') openEndSheet();
   else if(act === 'start') beginTimer();
   else if(act === 'kind') startKind(t.dataset.k);
-  else if(act === 'pass') nextPass();
   else if(act === 'mascot') swapMascot();
   else if(act === 'sec'){
     // 5秒ずつ足し引き。0秒より前には戻さない
@@ -1333,9 +1332,9 @@ function summaryHTML(){
   const diff = (a, b, fmt) => prev ? (a - b === 0 ? '±0' : (a > b ? '+' : '−') + fmt(Math.abs(a - b))) : '';
   // いちばん上は色つきの札
   const tile = (color, k, v, d) => '<div class="tile" style="--c:' + color + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div><div class="d">' + d + '</div></div>';
-  const tiles = [tile('#F07F00', '読了', t.count + '<small>冊</small>', prev ? diff(t.count, prev.count, String) : '')];
-  if(settings.showPages) tiles.push(tile('#1586CC', 'ページ', num(t.pages), t.noPages ? t.noPages + '冊は未登録' : (prev ? diff(t.pages, prev.pages, num) : '')));
-  tiles.push(tile('#6C55E0', 'メモ', num(t.memos), prev ? diff(t.memos, prev.memos, String) : ''));
+  const tiles = [tile('#E5A052', '読了', t.count + '<small>冊</small>', prev ? diff(t.count, prev.count, String) : '')];
+  if(settings.showPages) tiles.push(tile('#6296BF', 'ページ', num(t.pages), t.noPages ? t.noPages + '冊は未登録' : (prev ? diff(t.pages, prev.pages, num) : '')));
+  tiles.push(tile('#AC8BCF', 'メモ', num(t.memos), prev ? diff(t.memos, prev.memos, String) : ''));
   const asset = '<div class="bank sum-asset" data-color="' + esc(settings.bank) + '"><div class="k"><span>読書資産</span><span>' + (prev ? range.prev + ' ' + diff(t.money, prev.money, yen) : '') + '</span></div><div class="bal">' + num(t.money) + '<small>円</small></div></div>';
   // 直近6か月の推移
   const months = [];
@@ -1359,7 +1358,7 @@ function summaryHTML(){
     '<div class="v2-sec"><h2>積み上がった本</h2><span class="v2-sub">' + t.count + '冊</span></div><div class="v2-card">' + stackHTML(t.done) + '</div></div>';
 }
 // まとめの区切りごとに色を変える（見出しと、その下のカードを同じ色に）
-const TINTS = ['#00A046', '#E8458F', '#1586CC', '#F07F00', '#6C55E0', '#007F86', '#E5383F', '#D99400'];
+const TINTS = ['#66BA84', '#DB6A91', '#6296BF', '#E5A052', '#AC8BCF', '#5FB0AA', '#DF7B73', '#D4AA3C'];
 function tintSummary(){
   const box = document.querySelector('#recBody .sum');
   if(!box) return;
@@ -1543,10 +1542,10 @@ function v2DetailTop(b){
   const time = sessions.reduce((s, x) => s + x.elapsed, 0);
   const line = (k, key, value, empty) => '<div class="d-line"><span>' + k + '</span><button type="button" class="val' + (value ? '' : ' unset') + '" data-d="' + key + '">' + (value || empty) + '</button></div>';
   let html = '<div class="info-card d-stats">' + phaseDetailHTML(b) +
-    (b.status === 'done' && phaseOf(b) && phaseOf(b) !== 'complete' ? '<button type="button" class="v2-btn fill" data-memostart style="width:100%;margin-bottom:10px">今からこの本のメモを書く（' + passFor(b) + '周目）</button>' : '') +
-    '<div class="v2-row" style="margin-bottom:12px"><button type="button" class="v2-btn fill" data-d="read" style="flex:1">' + (activeSession && activeSession.bookId === b.id ? 'タイマーを開く' : 'タイマー') + '</button>' +
+    (b.status === 'done' && phaseOf(b) && phaseOf(b) !== 'complete' ? '<button type="button" class="v2-btn fill" data-memostart style="width:100%;margin-bottom:10px">読書メモを書く（時間も計ります）</button>' : '') +
+    '<div class="v2-row" style="margin-bottom:12px"><button type="button" class="v2-btn' + (b.status === 'done' && phaseOf(b) === 'wait' ? '' : ' fill') + '" data-d="read" style="flex:1">' + (activeSession && activeSession.bookId === b.id ? 'タイマーを開く' : 'タイマー') + '</button>' +
     '<button type="button" class="v2-btn" data-d="quote" style="flex:1">＋ 引用</button><button type="button" class="v2-btn quiet" data-d="memo">メモ</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>' +
-    (b.status === 'done' && !(b.impressions || []).some(x => x && x.text) ? '<button type="button" class="v2-btn fill" data-d="impress" style="width:100%;margin-bottom:12px">感想を書く</button>' : '');
+    (b.status === 'done' && !(b.impressions || []).some(x => x && x.text) ? '<button type="button" class="v2-btn' + (phaseOf(b) === 'wait' ? '' : ' fill') + '" data-d="impress" style="width:100%;margin-bottom:12px">感想を書く</button>' : '');
   if(settings.showPages){
     const cur = b.status === 'done' ? 0 : currentPageOf(b);
     html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');

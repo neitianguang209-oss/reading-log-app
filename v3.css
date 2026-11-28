@@ -6,7 +6,7 @@
   --serif:var(--sans);
   --latin:var(--sans);
   --num:var(--sans);
-  --e1:#00B547; --e2:#FF8700; --e3:#FF54A8; --e4:#1586CC; --e5:#7A6BE0; --e6:#8C8984;
+  --e1:#66BA84; --e2:#E5A052; --e3:#DB6A91; --e4:#6296BF; --e5:#AC8BCF; --e6:#A89E91;
 }
 body, button, input, textarea, select{ font-family:var(--sans); }
 .book-title, .detail-title, .home-now-title, .also-row .t b, .reading-overlay h2, .ledger .nm, .serif, #titleInput{ font-weight:700; letter-spacing:0; }
@@ -17,7 +17,7 @@ body, button, input, textarea, select{ font-family:var(--sans); }
 /* 2回続けてタップしても画面が拡大しないようにする（指2本の拡大はそのまま） */
 :where(*){ touch-action:manipulation; }
 
-/* ---------- テーマの色（設定で選ぶ。家計簿アプリのような、はっきりした色） ---------- */
+/* ---------- テーマの色（設定で選ぶ。カレンダーのような、やわらかい色） ---------- */
 :root[data-color]{ --accent-tint:color-mix(in srgb, var(--accent) 13%, transparent); --accent-line:color-mix(in srgb, var(--accent) 42%, transparent); }
 :root[data-color="orange"]{ --accent:#FF9A2E; --accent-deep:#FFC080; }
 :root[data-color="yellow"]{ --accent:#FFD500; --accent-deep:#FFE566; }
@@ -29,30 +29,30 @@ body, button, input, textarea, select{ font-family:var(--sans); }
 :root[data-color="pink"]{ --accent:#FF6FB0; --accent-deep:#FFADD2; }
 :root[data-color="red"]{ --accent:#FF6A6E; --accent-deep:#FFADAF; }
 :root[data-color="mono"]{ --accent:#D9D9DE; --accent-deep:#FFFFFF; }
-:root[data-theme="light"][data-color="orange"]{ --accent:#E87400; --accent-deep:#B85B00; }
-:root[data-theme="light"][data-color="yellow"]{ --accent:#D99400; --accent-deep:#9A6A00; }
-:root[data-theme="light"][data-color="green"]{ --accent:#00A046; --accent-deep:#007A36; }
-:root[data-theme="light"][data-color="teal"]{ --accent:#007F86; --accent-deep:#005F65; }
-:root[data-theme="light"][data-color="sky"]{ --accent:#0D96CC; --accent-deep:#0A709A; }
-:root[data-theme="light"][data-color="blue"]{ --accent:#2A62D9; --accent-deep:#1638A7; }
-:root[data-theme="light"][data-color="purple"]{ --accent:#6C55E0; --accent-deep:#4D39B5; }
-:root[data-theme="light"][data-color="pink"]{ --accent:#E8458F; --accent-deep:#B82B6C; }
-:root[data-theme="light"][data-color="red"]{ --accent:#E5383F; --accent-deep:#B3232A; }
-:root[data-theme="light"][data-color="mono"]{ --accent:#2B2B2B; --accent-deep:#000000; }
+:root[data-theme="light"][data-color="orange"]{ --accent:#E5A052; --accent-deep:#A5671E; }
+:root[data-theme="light"][data-color="yellow"]{ --accent:#D4AA3C; --accent-deep:#8A6A12; }
+:root[data-theme="light"][data-color="green"]{ --accent:#66BA84; --accent-deep:#3A8459; }
+:root[data-theme="light"][data-color="teal"]{ --accent:#5FB0AA; --accent-deep:#357A75; }
+:root[data-theme="light"][data-color="sky"]{ --accent:#62AFD3; --accent-deep:#2F7598; }
+:root[data-theme="light"][data-color="blue"]{ --accent:#6296BF; --accent-deep:#3D6B91; }
+:root[data-theme="light"][data-color="purple"]{ --accent:#AC8BCF; --accent-deep:#76549C; }
+:root[data-theme="light"][data-color="pink"]{ --accent:#DB6A91; --accent-deep:#A9436A; }
+:root[data-theme="light"][data-color="red"]{ --accent:#DF7B73; --accent-deep:#AA4A43; }
+:root[data-theme="light"][data-color="mono"]{ --accent:#77726C; --accent-deep:#47433F; }
 .shelf-progress i{ background:var(--accent); }
 
 /* ---------- 通帳：細い罫線と点線の切り取り線 ---------- */
-.bank{ --b1:#00924A; --b2:#2CC56F; background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.09) 17px 18px),linear-gradient(135deg,var(--b1),var(--b2)); }
-.bank[data-color="orange"]{ --b1:#E87400; --b2:#FFA838; }
-.bank[data-color="yellow"]{ --b1:#E89B00; --b2:#FFC61F; }
-.bank[data-color="green"]{ --b1:#00924A; --b2:#2CC56F; }
-.bank[data-color="teal"]{ --b1:#007F86; --b2:#16B0B6; }
-.bank[data-color="sky"]{ --b1:#0A8CC4; --b2:#2BC6F2; }
-.bank[data-color="blue"]{ --b1:#1638A7; --b2:#4A7AEC; }
-.bank[data-color="purple"]{ --b1:#5B43C9; --b2:#9A82F5; }
-.bank[data-color="pink"]{ --b1:#DC3C85; --b2:#FF7AB5; }
-.bank[data-color="red"]{ --b1:#D92F37; --b2:#FF6B5E; }
-.bank[data-color="mono"]{ --b1:#1F1F1F; --b2:#5C5A56; }
+.bank{ --b1:#55A874; --b2:#85CC9E; background-image:repeating-linear-gradient(0deg,transparent 0 17px,rgba(255,255,255,.09) 17px 18px),linear-gradient(135deg,var(--b1),var(--b2)); }
+.bank[data-color="orange"]{ --b1:#DC9142; --b2:#EDB573; }
+.bank[data-color="yellow"]{ --b1:#C79C2E; --b2:#E0C063; }
+.bank[data-color="green"]{ --b1:#55A874; --b2:#85CC9E; }
+.bank[data-color="teal"]{ --b1:#4E9E99; --b2:#7DC3BD; }
+.bank[data-color="sky"]{ --b1:#4F9FC5; --b2:#84C3DF; }
+.bank[data-color="blue"]{ --b1:#5285AF; --b2:#7FADD0; }
+.bank[data-color="purple"]{ --b1:#9A77C0; --b2:#C0A3DE; }
+.bank[data-color="pink"]{ --b1:#CE5A82; --b2:#E58AAB; }
+.bank[data-color="red"]{ --b1:#D16B64; --b2:#E8948C; }
+.bank[data-color="mono"]{ --b1:#5F5A55; --b2:#8C867F; }
 .bank .frog{ width:84px; right:8px; bottom:-8px; }
 /* 色の地の上でも緑のかえるが見えるように、白いふちを付ける（シール風） */
 .bank .frog{ filter:drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }

@@ -1,0 +1,47 @@
+/* v5（2026-11-28）：編集画面の読書メモ時間・付箋の区分とページ・タグの色 */
+
+/* 編集画面の上の時計（見出しと一緒に上に残る） */
+#screenForm > .topbar{ flex-wrap:wrap; }
+.form-timer{ display:flex; align-items:center; gap:10px; flex:0 0 100%; box-sizing:border-box; margin-top:8px; padding:7px 8px 7px 14px; border-radius:var(--pill); background:color-mix(in srgb, var(--accent) 15%, var(--surface)); color:var(--accent-deep); }
+.form-timer[hidden]{ display:none; }
+.form-timer .ft-label{ flex:1; font-size:12.5px; font-weight:600; }
+.form-timer .ft-time{ font-size:17px; font-weight:700; }
+.form-timer button{ border:none; border-radius:var(--pill); background:var(--surface); color:var(--accent-deep); font:inherit; font-size:12px; font-weight:600; padding:6px 12px; cursor:pointer; }
+.form-timer.paused{ background:var(--surface-alt); color:var(--ink-soft); }
+.ft-big{ font-size:34px; font-weight:800; text-align:center; margin:14px 0 8px; }
+
+/* 付箋シート：区分・ページ */
+.sec-seg{ display:flex; flex-wrap:wrap; gap:3px; padding:3px; border-radius:18px; background:var(--surface-alt); margin-bottom:8px; }
+.sec-seg button{ flex:1 0 auto; border:none; border-radius:var(--pill); background:none; color:var(--ink-soft); font:inherit; font-size:12px; padding:7px 7px; white-space:nowrap; cursor:pointer; }
+.sec-seg button.on{ background:var(--surface); color:var(--ink); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.quote-page{ text-align:center; font-size:18px; font-weight:700; }
+.page-steps{ display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px; margin-top:8px; }
+.page-steps .v2-chip{ padding:8px 0; font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none; }
+.page-steps.down{ margin-top:6px; }
+.page-steps.down .v2-chip{ grid-column:span 2; padding:5px 0; border-style:dashed; color:var(--ink-faint); }
+#quoteNote{ margin-top:12px; }
+
+/* 感じたことのタグ：ふだんは淡い地、選ぶと色がのる */
+[data-e="学び"], [data-emo-filter="学び"], [data-t="学び"]{ --tag:var(--e1); }
+[data-e="気づき"], [data-emo-filter="気づき"], [data-t="気づき"]{ --tag:var(--e2); }
+[data-e="共感"], [data-emo-filter="共感"], [data-t="共感"]{ --tag:var(--e3); }
+[data-e="疑問"], [data-emo-filter="疑問"], [data-t="疑問"]{ --tag:var(--e4); }
+[data-e="感動"], [data-emo-filter="感動"], [data-t="感動"]{ --tag:var(--e5); }
+[data-e="違和感"], [data-emo-filter="違和感"], [data-t="違和感"]{ --tag:var(--e6); }
+:is(.emo-chip, .v2-chip):is([data-e], [data-emo-filter], [data-t="学び"], [data-t="気づき"], [data-t="共感"], [data-t="疑問"], [data-t="感動"], [data-t="違和感"]){
+  background:color-mix(in srgb, var(--tag, var(--e6)) 16%, var(--surface));
+  border:1px solid transparent;
+  color:color-mix(in srgb, var(--tag, var(--e6)) 55%, var(--ink));
+}
+:is(.emo-chip.active, .v2-chip.on):is([data-e], [data-emo-filter], [data-t="学び"], [data-t="気づき"], [data-t="共感"], [data-t="疑問"], [data-t="感動"], [data-t="違和感"]){
+  background:var(--tag, var(--e6)); border-color:var(--tag, var(--e6)); color:#fff; font-weight:700;
+}
+
+/* 「自動保存」の表示は、時計の上の行へ */
+#screenForm > .topbar:has(.form-timer:not([hidden])) .autosave-status{ position:static; order:1; margin-left:auto; align-self:center; }
+#screenForm > .topbar .form-timer{ order:2; }
+/* 付箋シートは、保存まで届きやすい高さに */
+#quoteBody{ min-height:92px; }
+#quoteNote{ min-height:0; }
+.quote-page{ padding-top:8px; padding-bottom:8px; }
+@media (max-width:359px){ .sec-seg button{ font-size:11px; padding:7px 2px; letter-spacing:-.02em; } }

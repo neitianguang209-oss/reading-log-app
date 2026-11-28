@@ -46,7 +46,7 @@
 
 /* 読了後の段階 */
 .phase-box{ margin-bottom:12px; text-align:right; }
-.phase-steps{ display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+.phase-steps{ display:grid; grid-template-columns:repeat(2, 1fr); gap:4px; }
 .phase-steps button{ border:1px solid var(--line); background:var(--surface-raised); color:var(--ink-faint); border-radius:var(--pill); font:inherit; font-size:12px; padding:8px 0; white-space:nowrap; cursor:pointer; }
 .phase-steps button.past{ color:var(--accent); border-color:var(--accent-line); background:var(--accent-tint); }
 .phase-steps button.on{ background:var(--accent); border-color:var(--accent); color:var(--paper); font-weight:700; }

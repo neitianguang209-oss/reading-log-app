@@ -271,16 +271,26 @@ function emotionHTML(range){
 /* ---------- 引用・セリフ（読みながら）と、感想（読み終わってから） ---------- */
 const QUOTE_DRAFT_KEY = 'reading-log-quote-draft';
 function pageStepHTML(inputId){
-  return '<div class="pick-row">' + [1, 10, 30, 50].map(n => '<button type="button" class="v2-chip" data-step-for="' + inputId + '" data-by="' + n + '">+' + n + '</button>').join('') + '</div>';
+  const row = (list, cls) => '<div class="page-steps ' + cls + '">' + list.map(n => '<button type="button" class="v2-chip" data-step-for="' + inputId + '" data-by="' + n + '">' + (n > 0 ? '+' + n : '−' + -n) + '</button>').join('') + '</div>';
+  return row([1, 3, 5, 10, 30, 50], 'up') + row([-1, -3, -5], 'down');
 }
 function bindPageStep(el){
   el.querySelectorAll('[data-step-for]').forEach(btn => btn.addEventListener('click', () => {
     const input = el.querySelector('#' + btn.dataset.stepFor);
     // 空の欄は、読み始めたページ(data-base)から数える
-    input.value = (parseInt(input.value, 10) || parseInt(input.dataset.base, 10) || 0) + Number(btn.dataset.by);
+    input.value = Math.max(0, (parseInt(input.value, 10) || parseInt(input.dataset.base, 10) || 0) + Number(btn.dataset.by)) || '';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }));
 }
+// その区分で次に書きそうなページ（本編は今のページ、ほかはその区分で最後に書いたページ）
+function pageForSection(b, section){
+  if(!b) return '';
+  if(!section) return currentPageOf(b) || '';
+  const pages = (b.memos || []).filter(m => m.section === section).map(m => parseInt(m.page, 10)).filter(n => n > 0);
+  return pages.length ? Math.max(...pages) : '';
+}
+// 直前の付箋と同じ区分から始める
+const lastSectionOf = b => b && (b.memos || []).length ? b.memos[b.memos.length - 1].section || '' : '';
 function openQuoteSheet(bookId){
   if(!books.length){ showToast('先に本を追加してください'); openFormNew(); return; }
   const draft = readJSON(QUOTE_DRAFT_KEY, null);
@@ -288,21 +298,35 @@ function openQuoteSheet(bookId){
   const mine = draft && target && draft.bookId === target.id ? draft : null;
   const reading = currentReading();
   const emos = new Set((mine && mine.emotions) || []);
-  const el = openSheet('引用・セリフを残す',
-    '<textarea class="v2-input quote-input" id="quoteBody" placeholder="残したいセリフ・場面。キーボードのマイクを押すと声で入ります">' + esc(mine ? mine.quote : '') + '</textarea>' +
-    '<button type="button" class="v2-btn fill" id="quoteSave" style="width:100%;margin-top:10px;padding:14px">保存</button>' +
-    '<label class="v2-label">本</label>' + (reading.length > 1 ? '<div class="v2-chips" id="quoteBookPicks" style="margin-bottom:8px">' + reading.map(b => pickChip('data-b', b.id, oneLine(b.title), target && b.id === target.id)).join('') + '</div>' : '') +
-    '<select class="v2-input" id="quoteBook">' + bookOptions(target ? target.id : '', '本を選ぶ') + '</select>' +
-    '<label class="v2-label">ページ（任意）</label><input class="v2-input" id="quotePage" type="number" inputmode="numeric" value="' + esc(mine ? mine.page : (target && currentPageOf(target)) || '') + '">' + pageStepHTML('quotePage') +
-    '<label class="v2-label">感じたこと（タップで選ぶ）</label><div class="v2-chips" id="quoteEmos">' + emoOptions.map(e => pickChip('data-e', e, e, emos.has(e))).join('') + '</div>' +
-    '<details class="fold"><summary>ひとことメモも足す</summary><textarea class="v2-input" id="quoteNote">' + esc(mine ? mine.insight : '') + '</textarea></details>');
+  let section = mine ? mine.section || '' : lastSectionOf(target);
+  const el = openSheet('付箋を貼る',
+    (reading.length > 1 ? '<div class="v2-chips" id="quoteBookPicks" style="margin-bottom:8px">' + reading.map(b => pickChip('data-b', b.id, oneLine(b.title), target && b.id === target.id)).join('') + '</div>' : '') +
+    '<select class="v2-input" id="quoteBook" aria-label="本">' + bookOptions(target ? target.id : '', '本を選ぶ') + '</select>' +
+    '<label class="v2-label">ページ</label><div class="sec-seg" id="quoteSecs" role="group" aria-label="本のどの部分か"></div>' +
+    '<input class="v2-input quote-page" id="quotePage" type="number" inputmode="numeric" min="0" placeholder="p." aria-label="ページ" value="' + esc(mine ? mine.page : pageForSection(target, section)) + '">' + pageStepHTML('quotePage') +
+    '<label class="v2-label">引用したいセリフ</label><textarea class="v2-input quote-input" id="quoteBody" placeholder="残したいセリフ・場面">' + esc(mine ? mine.quote : '') + '</textarea>' +
+    '<label class="v2-label">感じたこと</label><div class="v2-chips" id="quoteEmos">' + emoOptions.map(e => pickChip('data-e', e, e, emos.has(e))).join('') + '</div>' +
+    '<textarea class="v2-input" id="quoteNote" rows="2" placeholder="ひとことメモ（任意）">' + esc(mine ? mine.insight : '') + '</textarea>' +
+    '<button type="button" class="v2-btn fill" id="quoteSave" style="width:100%;margin-top:14px;padding:14px">保存</button>');
   const q = sel => el.querySelector(sel);
-  const collect = () => ({ bookId: q('#quoteBook').value, quote: q('#quoteBody').value.trim(), page: q('#quotePage').value, insight: q('#quoteNote').value.trim(), emotions: Array.from(emos) });
+  const collect = () => ({ bookId: q('#quoteBook').value, section, quote: q('#quoteBody').value.trim(), page: q('#quotePage').value, insight: q('#quoteNote').value.trim(), emotions: Array.from(emos) });
   const keep = () => { const d = collect(); writeJSON(QUOTE_DRAFT_KEY, d.quote || d.insight ? d : null); };
   const syncPicks = () => el.querySelectorAll('[data-b]').forEach(c => c.classList.toggle('on', c.dataset.b === q('#quoteBook').value));
+  const drawSecs = () => {
+    const b = bookById(q('#quoteBook').value);
+    q('#quoteSecs').innerHTML = MEMO_SECTIONS.map(s => '<button type="button" data-sec="' + s[0] + '" class="' + (s[0] === section ? 'on' : '') + '" aria-pressed="' + (s[0] === section) + '">' + memoSectionLabel(s[0], b && b.majorCategory) + '</button>').join('');
+  };
+  drawSecs();
   el.oninput = keep;
   bindPageStep(el);
-  q('#quoteBook').addEventListener('change', () => { const b = bookById(q('#quoteBook').value); q('#quotePage').value = (b && currentPageOf(b)) || ''; syncPicks(); keep(); });
+  q('#quoteSecs').addEventListener('click', e => {
+    const t = e.target.closest('[data-sec]');
+    if(!t) return;
+    section = t.dataset.sec;
+    q('#quotePage').value = pageForSection(bookById(q('#quoteBook').value), section);
+    drawSecs(); keep();
+  });
+  q('#quoteBook').addEventListener('change', () => { const b = bookById(q('#quoteBook').value); section = lastSectionOf(b); q('#quotePage').value = pageForSection(b, section); drawSecs(); syncPicks(); keep(); });
   el.querySelectorAll('[data-b]').forEach(c => c.addEventListener('click', () => { q('#quoteBook').value = c.dataset.b; q('#quoteBook').dispatchEvent(new Event('change')); }));
   el.querySelectorAll('[data-e]').forEach(c => c.addEventListener('click', () => { const e = c.dataset.e; emos.has(e) ? emos.delete(e) : emos.add(e); c.classList.toggle('on', emos.has(e)); keep(); }));
   q('#quoteSave').addEventListener('click', () => {
@@ -310,14 +334,13 @@ function openQuoteSheet(bookId){
     const b = bookById(d.bookId);
     if(!b){ showToast('本を選んでください'); return; }
     if(!d.quote && !d.insight){ showToast('まだ何も入っていません'); q('#quoteBody').focus(); return; }
-    b.memos = (b.memos || []).concat({ page: d.page, date: todayStr(), quote: d.quote, emotions: d.emotions, insight: d.insight, storyId: '', section: '' });
+    b.memos = (b.memos || []).concat({ page: d.page, date: todayStr(), quote: d.quote, emotions: d.emotions, insight: d.insight, storyId: '', section: d.section });
     saveBooks(); cloudSetBook(b);
     el.oninput = null;
     writeJSON(QUOTE_DRAFT_KEY, null);
     closeSheet(); refreshActive();
-    showToast('引用を残しました');
+    showToast('付箋を貼りました');
   });
-  q('#quoteBody').focus();
 }
 // 読了したらすぐ感想。評価もここで付けられる
 function openDoneSheet(bookId){
@@ -326,6 +349,7 @@ function openDoneSheet(bookId){
   const key = 'reading-log-impression-draft';
   const draft = readJSON(key, null);
   let rate = b.rating || 0;
+  const opened = Date.now();   // 感想を書いている時間も、読書メモの時間
   const el = openSheet('読み終えた感想',
     '<div style="font-weight:700;line-height:1.5" class="serif">' + esc(oneLine(b.title)) + '</div>' +
     '<textarea class="v2-input quote-input" id="doneBody" placeholder="読み終えて感じたことを、いまのうちに。声でも入ります">' + esc(draft && draft.bookId === b.id ? draft.text : '') + '</textarea>' +
@@ -345,6 +369,8 @@ function openDoneSheet(bookId){
     if(text) now.impressions = (now.impressions || []).concat({ date: todayStr(), text });
     now.rating = rate;
     saveBooks(); cloudSetBook(now);
+    const spent = Date.now() - opened;
+    if(text && spent >= 5000 && spent < 3600000) recordWork(now.id, { id: newId('w'), kind: 'memo', start: opened, end: Date.now(), elapsed: spent });
     el.oninput = null;
     writeJSON(key, null);
     closeSheet(); refreshActive();
@@ -354,7 +380,7 @@ function openDoneSheet(bookId){
 // ホーム：読み終えて2週間以内で、感想がまだの本
 function waitingImpressionHTML(){
   const limit = addDays(todayStr(), -14);
-  const list = doneList().filter(b => b.endDate && b.endDate >= limit && !(b.impressions || []).some(x => x && x.text)).sort((a, b) => b.endDate.localeCompare(a.endDate)).slice(0, 3);
+  const list = doneList().filter(b => phaseOf(b) !== 'wait' && b.endDate && b.endDate >= limit && !(b.impressions || []).some(x => x && x.text)).sort((a, b) => b.endDate.localeCompare(a.endDate)).slice(0, 3);
   if(!list.length) return '';
   return '<div class="v2-sec"><h2>感想を待っている本</h2></div><div class="v2-card">' + list.map(b => '<div class="also-row">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="t" data-open="' + esc(b.id) + '"><b>' + esc(oneLine(b.title)) + '</b><div class="v2-sub">' + mdText(b.endDate) + ' に読了</div></div><button type="button" class="v2-btn small fill" data-impress="' + esc(b.id) + '">感想を書く</button></div>').join('') + '</div>';
 }

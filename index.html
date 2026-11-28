@@ -1379,6 +1379,7 @@
 <link rel="stylesheet" href="v2.css">
 <link rel="stylesheet" href="v3.css">
 <link rel="stylesheet" href="v4.css">
+<link rel="stylesheet" href="v5.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -2400,18 +2401,21 @@
   /* ---------- 付箋の場所（本編／あとがき／解説） ----------
      文庫の巻末にある解説やあとがきから書き留めた付箋を、振り返るときに
      本編と見分けるための印。本編は '' のまま保存する（それまでの記録と同じ形）。 */
-  const MEMO_SECTIONS = [['', '本編'], ['afterword', 'あとがき'], ['commentary', '解説']];
-  function memoSectionLabel(value){
+  // 本の並び順。本編の前後は、小説なら「プロローグ／エピローグ」、ほかは「はじめに／おわりに」と呼ぶ
+  const MEMO_SECTIONS = [['pre', 'はじめに'], ['', '本編'], ['epi', 'おわりに'], ['afterword', 'あとがき'], ['commentary', '解説']];
+  const NOVEL_SECTION_NAMES = { pre: 'プロローグ', epi: 'エピローグ' };
+  function memoSectionLabel(value, major){
+    if(major === 'novel' && NOVEL_SECTION_NAMES[value]) return NOVEL_SECTION_NAMES[value];
     const found = MEMO_SECTIONS.find(s => s[0] === (value || ''));
     return found ? found[1] : '本編';
   }
   function memoSectionOrder(value){
     const i = MEMO_SECTIONS.findIndex(s => s[0] === (value || ''));
-    return i < 0 ? 0 : i;
+    return i < 0 ? 1 : i;
   }
   // 「p.45」「解説 p.512」「解説」のような、付箋の場所の一言
-  function memoWhereText(m){
-    const sec = m && m.section ? memoSectionLabel(m.section) : '';
+  function memoWhereText(m, major){
+    const sec = m && m.section ? memoSectionLabel(m.section, major) : '';
     const page = m && m.page ? 'p.' + m.page : '';
     return [sec, page].filter(Boolean).join(' ');
   }
@@ -2422,9 +2426,9 @@
   }
 
   // 表紙画像が無いときの無地の表紙。古い布張りの本のような、くすんだ色だけにする
-  const palette = ['#E0603F','#2A78D6','#17936A','#D68800','#6C55D0','#CF527F'];
+  const palette = ['#D6806A','#6296BF','#5DA886','#D29A45','#9C82C2','#CC6F8F'];
   const statusLabelMap = {reading:'読書中', done:'読了', stay:'ステイ', tsundoku:'積読'};
-  const statusColorMap = {reading:'#FF4950', done:'#00A046', stay:'#FFB300', tsundoku:'#9A968F'};
+  const statusColorMap = {reading:'#DF7B73', done:'#66BA84', stay:'#D4AA3C', tsundoku:'#9A968F'};
 
   /* ---------- 積読・ステイの保存形式 ----------
      画面の中では status:'tsundoku' / 'stay'（読み始めたが一時停止中）として
@@ -3558,7 +3562,7 @@
       '</span>';
   }
   function buildPhraseCard(p, index, aiPicked){
-    const meta = [escapeHTML(memoWhereText(p)), p.story ? escapeHTML(p.story) : ''].filter(Boolean).join(' ・ ');
+    const meta = [escapeHTML(memoWhereText(p, p.book.majorCategory)), p.story ? escapeHTML(p.story) : ''].filter(Boolean).join(' ・ ');
     return '<button type="button" class="phrase-card" data-phrase-index="' + index + '">' +
       miniCoverHTML(p.book) +
       '<span class="phrase-main">' +
@@ -4162,7 +4166,7 @@
         (memo.quote ? '<div class="recall-quote">' + escapeHTML(memo.quote).replace(/\n/g, '<br>') + '</div>' : '') +
         (memo.insight ? '<div class="recall-insight">' + escapeHTML(memo.insight).replace(/\n/g, '<br>') + '</div>' : '') +
         '<div class="recall-from">『' + escapeHTML((book.title || '').replace(/\n/g, ' ')) + '』' +
-          (memoWhereText(memo) ? ' ' + escapeHTML(memoWhereText(memo)) : '') + '</div>' +
+          (memoWhereText(memo, book.majorCategory) ? ' ' + escapeHTML(memoWhereText(memo, book.majorCategory)) : '') + '</div>' +
       '</div>' +
       '<div class="recall-actions"><button class="recall-again" type="button" id="recallAgainBtn">別のメモを引く</button></div>' +
       '</div>';
@@ -4447,12 +4451,17 @@
   // 本編のあとに、あとがき・解説の付箋を章見出しで区切って並べる（巻末の付箋がある本だけ）
   function buildSectionedMemoHTML(memos, cardOf){
     if(!memos.some(m => m.section)) return memos.map(cardOf).join('');
-    return MEMO_SECTIONS.map(([value, label]) => {
+    const major = detailMajor();
+    return MEMO_SECTIONS.map(([value]) => {
       const items = memos.filter(m => (m.section || '') === value);
       if(!items.length) return '';
-      return '<div class="memo-section-heading' + (value ? ' extra' : '') + '">' + escapeHTML(label) +
+      return '<div class="memo-section-heading' + (value ? ' extra' : '') + '">' + escapeHTML(memoSectionLabel(value, major)) +
         '<span class="n">' + items.length + '</span></div>' + items.map(cardOf).join('');
     }).join('');
+  }
+  function detailMajor(){
+    const b = books.find(x => x.id === currentDetailId);
+    return b ? b.majorCategory : '';
   }
   function storyLabel(index, title){
     return '第' + (index + 1) + '話' + (title ? ' ' + title : '');
@@ -4488,17 +4497,20 @@
       '<div class="memo-group-heading">' + escapeHTML(g.label) + '</div>' +
       g.items.map(m => buildDetailMemoCard(m, '', allMemos.indexOf(m))).join('')
     ).join('');
-    return html + MEMO_SECTIONS.filter(s => s[0]).map(([value, label]) => {
+    const major = detailMajor();
+    const part = value => {
       const items = memos.filter(m => m.section === value);
       if(!items.length) return '';
-      return '<div class="memo-section-heading extra">' + escapeHTML(label) + '<span class="n">' + items.length + '</span></div>' +
+      return '<div class="memo-section-heading extra">' + escapeHTML(memoSectionLabel(value, major)) + '<span class="n">' + items.length + '</span></div>' +
         items.map(m => buildDetailMemoCard(m, '', allMemos.indexOf(m))).join('');
-    }).join('');
+    };
+    // はじめに → 本編 → おわりに・あとがき・解説
+    return part('pre') + html + ['epi', 'afterword', 'commentary'].map(part).join('');
   }
   // index は b.memos の中の位置。フレーズ検索から飛んできたときの目印(data-find-key)にする
   function buildDetailMemoCard(memo, storyText, index){
     const emosHTML = (memo.emotions && memo.emotions.length)
-      ? memo.emotions.map(e => '<div class="emo-chip active" style="cursor:default;">' + escapeHTML(e) + '</div>').join('')
+      ? memo.emotions.map(e => '<div class="emo-chip active" data-e="' + escapeHTML(e) + '" style="cursor:default;">' + escapeHTML(e) + '</div>').join('')
       : '<span class="no-emo">タグなし</span>';
     const dateHTML = memo.date ? '<span class="memo-date-badge">' + escapeHTML(shortDateText(memo.date)) + '</span>' : '';
     const insightHTML = memo.insight
@@ -4506,7 +4518,7 @@
       : '';
     // 巻末の付箋は「解説 p.512」と黄土の札にして、本編の付箋と見分けられるようにする
     const whereHTML = memo.section
-      ? '<div class="page-field-display extra' + (memo.page ? '' : ' only') + '" style="margin:0;"><b>' + escapeHTML(memoSectionLabel(memo.section)) + '</b>' +
+      ? '<div class="page-field-display extra' + (memo.page ? '' : ' only') + '" style="margin:0;"><b>' + escapeHTML(memoSectionLabel(memo.section, detailMajor())) + '</b>' +
           (memo.page ? 'p.' + escapeHTML(String(memo.page)) : '') + '</div>'
       : '<div class="page-field-display" style="margin:0;">p.' + escapeHTML(String(memo.page || '—')) + '</div>';
     return (
@@ -5586,7 +5598,7 @@
     if(toggleBtn){
       toggleBtn.addEventListener('click', () => {
         const expanded = card.classList.toggle('expanded');
-        toggleText.textContent = expanded ? '閉じる' : '気づきを見る';
+        toggleText.textContent = expanded ? '閉じる' : 'ひとことメモ';
       });
     }
     card.querySelectorAll('.emo-chip').forEach(chip => {
@@ -5634,10 +5646,10 @@
     card.innerHTML =
       '<div class="memo-top">' +
         '<div class="page-field where-field' + (section ? ' extra' : '') + '">' +
-          '<span class="sec-pick"><span class="sec-text">' + escapeHTML(memoSectionLabel(section)) + '</span>' +
+          '<span class="sec-pick"><span class="sec-text">' + escapeHTML(memoSectionLabel(section, selectedMajorId)) + '</span>' +
             '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>' +
-            '<select class="memo-section" aria-label="本編・あとがき・解説のどこか">' +
-              MEMO_SECTIONS.map(s => '<option value="' + s[0] + '"' + (s[0] === section ? ' selected' : '') + '>' + s[1] + '</option>').join('') +
+            '<select class="memo-section" aria-label="本のどの部分か">' +
+              MEMO_SECTIONS.map(s => '<option value="' + s[0] + '"' + (s[0] === section ? ' selected' : '') + '>' + memoSectionLabel(s[0], selectedMajorId) + '</option>').join('') +
             '</select>' +
           '</span>' +
           '<span class="where-sep"></span>' +
@@ -5662,17 +5674,17 @@
       '</div>' +
       '<div class="memo-ocr" hidden></div>' +
       '<textarea class="memo-quote-input" rows="1" placeholder="本文からの引用">' + escapeHTML(memo && memo.quote || '') + '</textarea>' +
-      '<label class="field-label">感情タグ（複数選択可）</label>' +
+      '<label class="field-label">感じたこと</label>' +
       '<div class="emo-row">' +
-        emoOptions.map(e => '<div class="emo-chip' + (selected.has(e) ? ' active' : '') + '">' + e + '</div>').join('') +
+        emoOptions.map(e => '<div class="emo-chip' + (selected.has(e) ? ' active' : '') + '" data-e="' + e + '">' + e + '</div>').join('') +
       '</div>' +
-      '<button class="memo-toggle" type="button"><span class="toggle-text">' + (expanded ? '閉じる' : '気づきを見る') + '</span><span class="toggle-icon">▾</span></button>' +
+      '<button class="memo-toggle" type="button"><span class="toggle-text">' + (expanded ? '閉じる' : 'ひとことメモ') + '</span><span class="toggle-icon">▾</span></button>' +
       '<div class="memo-collapsible">' +
         '<div class="field-label-row">' +
-          '<label class="field-label first">気づきメモ</label>' +
+          '<label class="field-label first">ひとことメモ</label>' +
           '<button class="to-diary-btn" type="button" data-to-diary="insight">日記へ</button>' +
         '</div>' +
-        '<textarea placeholder="なぜそのタグを選んだか、具体的な気づき">' + escapeHTML(memo && memo.insight || '') + '</textarea>' +
+        '<textarea placeholder="どう感じたか">' + escapeHTML(memo && memo.insight || '') + '</textarea>' +
       '</div>';
     card.querySelector('.memo-del').addEventListener('click', () => card.remove());
     attachDateChip(card);
@@ -5680,7 +5692,7 @@
     const sectionSelect = card.querySelector('.memo-section');
     sectionSelect.addEventListener('change', () => {
       const extra = !!sectionSelect.value;
-      card.querySelector('.sec-text').textContent = memoSectionLabel(sectionSelect.value);
+      card.querySelector('.sec-text').textContent = memoSectionLabel(sectionSelect.value, selectedMajorId);
       card.classList.toggle('sec-extra', extra);
       card.querySelector('.where-field').classList.toggle('extra', extra);
     });
@@ -5787,8 +5799,8 @@
     const trimmed = (text || '').trim();
     // 思考メモには「『書名』 p.512（解説）」の形で残る。ページが無ければ「解説の引用」にする
     if(section){
-      if(page) page = page + '（' + memoSectionLabel(section) + '）';
-      else fieldLabel = memoSectionLabel(section) + 'の' + fieldLabel;
+      if(page) page = page + '（' + memoSectionLabel(section, selectedMajorId) + '）';
+      else fieldLabel = memoSectionLabel(section, selectedMajorId) + 'の' + fieldLabel;
     }
     if(!trimmed){ showToast('先に書いてから押してください'); return; }
     // 開いた先から戻ってこない場合に備えて、いまの編集内容を先に保存しておく
@@ -10086,6 +10098,7 @@
 <script src="v2.js"></script>
 <script src="v3.js"></script>
 <script src="v4.js"></script>
+<script src="v5.js"></script>
 
 </body>
 </html>
