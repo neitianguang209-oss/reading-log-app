@@ -222,6 +222,38 @@ input, textarea, select{ color:var(--ink); }
 .read-page button{ width:40px; height:40px; border-radius:50%; border:1px solid var(--line-strong); background:none; color:var(--ink); font-size:20px; cursor:pointer; }
 .read-page input{ width:78px; text-align:center; font:inherit; font-size:22px; font-weight:800; border:1px solid var(--line); background:var(--surface-raised); border-radius:10px; padding:5px 0; }
 .speed-preview{ margin-top:8px; min-height:18px; }
+.reading-btns .v2-btn.wide{ grid-column:1 / -1; }
+/* 背の低い画面でも、ボタンが一度に見えるように詰める */
+@media (max-height:760px){
+  .reading-overlay .v2-cover{ width:64px; height:92px; margin-top:8px; }
+  .reading-overlay .state{ margin-top:10px; }
+  .reading-time{ font-size:42px; margin:8px 0 2px; }
+  .reading-btns{ gap:8px; padding-top:12px; }
+  .reading-btns .v2-btn{ padding:11px 2px; }
+}
+.time-fields{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.time-fields span{ display:flex; align-items:center; gap:6px; font-size:13px; }
+.time-fields .v2-input{ flex:1; min-width:0; }
+.reading-overlay.looking .state{ margin-top:6px; }
+/* 意味が長くても「読書に戻る」はいつも下に見える */
+.reading-overlay.looking .reading-btns{ position:sticky; bottom:calc(-30px - env(safe-area-inset-bottom)); background:var(--bg); padding:10px 0 calc(14px + env(safe-area-inset-bottom)); }
+.look-time{ font-size:32px; font-weight:800; font-variant-numeric:tabular-nums; margin:6px 0 10px; }
+.look-form{ display:flex; gap:8px; width:100%; }
+.look-form .v2-input{ flex:1; min-width:0; font-size:16px; }
+.look-form .v2-btn{ flex:0 0 auto; }
+.look-words{ display:flex; flex-wrap:wrap; gap:6px; width:100%; margin-top:10px; }
+.look-chip{ display:inline-flex; align-items:center; border:1px solid var(--line-strong); background:var(--surface); border-radius:var(--pill); overflow:hidden; }
+.look-chip button{ border:none; background:none; color:var(--ink); font:inherit; font-size:13px; padding:6px 4px 6px 12px; cursor:pointer; }
+.look-chip button + button{ color:var(--ink-faint); padding:6px 11px 6px 6px; font-size:15px; }
+.look-result{ width:100%; text-align:left; margin-top:12px; }
+.look-result > b{ display:block; font-size:17px; margin-bottom:6px; }
+.look-card{ background:var(--surface); box-shadow:var(--shadow); border-radius:var(--radius); padding:11px 13px; margin-bottom:8px; font-size:13.5px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
+.look-card small{ display:block; font-size:11px; color:var(--ink-faint); }
+.look-links{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+.look-links a{ text-decoration:none; }
+.look-tags{ display:flex; flex-wrap:wrap; gap:6px; padding:8px 0; }
+.sessions .look-tags{ justify-content:flex-start; }
+.look-tags span{ font-size:12.5px; border:1px solid var(--line); border-radius:var(--pill); padding:3px 10px; }
 .speed-row{ display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; width:100%; border:none; border-top:1px solid var(--line); background:none; color:var(--ink); font:inherit; text-align:left; padding:10px 0; cursor:pointer; }
 .speed-row b{ grid-column:1 / -1; font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .speed-row span{ font-size:11.5px; color:var(--ink-faint); }

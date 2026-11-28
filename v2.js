@@ -62,7 +62,15 @@ const yen = n => '¥' + Math.round(n).toLocaleString('ja-JP');
 const num = n => Math.round(n).toLocaleString('ja-JP');
 const dateOfMs = ms => toDateStr(new Date(ms));
 const mdText = d => d ? parseInt(d.slice(5, 7), 10) + '/' + parseInt(d.slice(8, 10), 10) : '—';
+// 記録した時間は秒まで出す
 function durationText(ms){
+  const t = Math.max(0, Math.round(ms / 1000));
+  if(ms > 0 && t < 1) return '1秒未満';
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+  return (h ? h + '時間' : '') + (m ? m + '分' : '') + (sec || !t ? sec + '秒' : '');
+}
+// 「約○分」のような目安は分まで
+function roughText(ms){
   const m = Math.round(ms / 60000);
   if(ms > 0 && m < 1) return '1分未満';
   return m >= 60 ? Math.floor(m / 60) + '時間' + (m % 60 ? (m % 60) + '分' : '') : m + '分';
@@ -448,23 +456,190 @@ function closeReading(){
 function renderReading(){
   const el = $('readingOverlay');
   el.classList.toggle('show', !!(activeSession && ui.readingOpen));
+  el.classList.toggle('looking', !!(activeSession && activeSession.lookingAt));
   if(!activeSession || !ui.readingOpen){ el.innerHTML = ''; return; }
+  if(activeSession.lookingAt){ renderLookup(); return; }
   const b = bookById(activeSession.bookId);
   const ready = !activeSession.start, paused = !!activeSession.pausedAt;
+  const main = activeSession.parent ? bookById(activeSession.parent.bookId) : null;
+  const aside = !!activeSession.parent;
+  const looked = lookupSummary([activeSession]);
   const btn = (act, label, off, fill) => '<button type="button" class="v2-btn' + (fill ? ' fill' : '') + '" data-r="' + act + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
   el.innerHTML = '<button type="button" class="v2-btn quiet small close" data-r="close">' + (ready ? 'やめる' : '閉じる（計測は続きます）') + '</button>' +
-    coverHTML(b) + '<div class="state">' + (ready ? '開始前' : paused ? '一時停止中' : '読書中…') + '</div>' +
+    coverHTML(b) + '<div class="state">' + (aside ? 'ちょい読み' + (paused ? '・一時停止中' : '中…') : ready ? '開始前' : paused ? '一時停止中' : '読書中…') + '</div>' +
     '<h2>' + esc(b ? oneLine(b.title) : '本が見つかりません') + '</h2><div class="v2-sub">' + esc(b ? b.author : '') + '</div>' +
     '<div class="reading-time" id="readingTime"' + (settings.showTime ? '' : ' hidden') + '>' + clockText(elapsedOf(activeSession)) + '</div>' +
+    (looked ? '<div class="v2-sub">調べもの ' + looked + '（読書時間には入りません）</div>' : '') +
     (settings.showPages ? '<div class="read-page"><label for="readStart">読み始めたページ</label><div><button type="button" data-r="minus" aria-label="1ページ戻す">−</button>' +
       '<input id="readStart" type="number" inputmode="numeric" min="0" placeholder="—" value="' + (activeSession.startPage == null ? '' : activeSession.startPage) + '">' +
       '<button type="button" data-r="plus" aria-label="1ページ進める">＋</button></div></div>' : '') +
+    (settings.showPages && aside ? '<div class="read-page"><label for="readEnd">今のページ（任意）</label><div><input id="readEnd" type="number" inputmode="numeric" min="0" placeholder="—" value="' + (activeSession.endPage == null ? '' : activeSession.endPage) + '"></div></div>' : '') +
     '<div class="reading-btns">' + btn('start', paused ? '再開' : '開始', !ready && !paused, ready || paused) + btn('pause', '一時停止', ready || paused) +
-    btn('end', '読書終了', ready, !ready && !paused) + btn('quote', '引用') + '</div>';
+    btn('lookup', '調べる', ready) + btn('quote', '引用') +
+    (aside ? '<button type="button" class="v2-btn fill wide" data-r="back">記録して『' + esc(main ? oneLine(main.title) : '元の本') + '』に戻る</button>'
+      : btn('aside', '別の本をちょい読み', ready) + btn('end', '読書終了', ready, !ready && !paused)) + '</div>';
+}
+/* ---------- 調べもの（読書の時計を止めて、別に測る） ---------- */
+const lookupMsOf = s => (s.lookupMs || 0) + (s.lookingAt ? Math.max(0, Date.now() - s.lookingAt) : 0);
+// 「3語・1分20秒」。何も調べていなければ空
+function lookupSummary(list){
+  const words = list.reduce((n, s) => n + (s.words || []).length, 0);
+  const ms = list.reduce((n, s) => n + (s.lookupMs || 0), 0);
+  return [words ? words + '語' : '', ms && settings.showTime ? durationText(ms) : ''].filter(Boolean).join('・');
+}
+function startLookup(){
+  const s = activeSession;
+  if(!s || !s.start || s.lookingAt) return;
+  const now = Date.now();
+  // 離席の一時停止中に調べ始めたら、離席はそこで終わり。ここからは調べもの
+  if(s.pausedAt) s.pausedMs += now - s.pausedAt;
+  s.pausedAt = s.lookingAt = now;
+  ui.lookShown = '';
+  writeJSON(SESSION_KEY, s);
+  renderReading(); renderMini();
+  const input = $('lookWord');
+  if(input) input.focus();
+}
+// resume=true なら読書を再開、false なら止めたまま（離席）
+function stopLookup(resume){
+  const s = activeSession;
+  if(!s || !s.lookingAt) return;
+  const typed = $('lookWord') ? $('lookWord').value.trim() : '';
+  if(typed) addWord(typed);
+  const now = Date.now();
+  s.lookupMs = (s.lookupMs || 0) + Math.max(0, now - s.lookingAt);
+  s.pausedMs += now - s.pausedAt;
+  s.lookingAt = 0;
+  s.pausedAt = resume ? 0 : now;
+  writeJSON(SESSION_KEY, s);
+  renderReading(); renderMini();
+}
+function addWord(word){
+  const s = activeSession;
+  const w = oneLine(word).trim().slice(0, 60);
+  if(!s || !w) return;
+  if(!(s.words || []).some(x => x.w === w)) s.words = (s.words || []).concat({ w, at: Date.now() });
+  writeJSON(SESSION_KEY, s);
+  const list = $('lookWords');
+  if(list) list.innerHTML = lookWordsHTML(s);
+}
+const lookWordsHTML = s => (s.words || []).map((x, i) => '<span class="look-chip"><button type="button" data-r="again" data-i="' + i + '">' + esc(x.w) + '</button><button type="button" data-r="unword" data-i="' + i + '" aria-label="' + esc(x.w) + 'を消す">×</button></span>').join('');
+function renderLookup(){
+  const s = activeSession;
+  const b = bookById(s.bookId);
+  $('readingOverlay').innerHTML = '<button type="button" class="v2-btn quiet small close" data-r="close">閉じる（調べもの時間は続きます）</button>' +
+    '<div class="state">調べもの中（読書の時計は止まっています）</div><div class="v2-sub">' + esc(b ? oneLine(b.title) : '') + '</div>' +
+    '<div class="look-time num" id="lookTime"' + (settings.showTime ? '' : ' hidden') + '>' + clockText(lookupMsOf(s)) + '</div>' +
+    '<form class="look-form" id="lookForm"><input class="v2-input" id="lookWord" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="分からない言葉・漢字"><button type="submit" class="v2-btn fill">調べる</button></form>' +
+    '<div class="look-words" id="lookWords">' + lookWordsHTML(s) + '</div><div class="look-result" id="lookResult">' +
+    '<div class="v2-sub">読めない漢字は、キーボードの手書き入力で入れられます。紙の辞書で引くときも、この画面のままにすれば時間が分かれます。</div></div>' +
+    '<div class="reading-btns"><button type="button" class="v2-btn fill wide" data-r="resume">読書に戻る（再開）</button>' +
+    '<button type="button" class="v2-btn wide" data-r="away">止めたまま離れる</button></div>';
+  if(ui.lookShown) showMeaning(ui.lookShown);
+}
+// ウィクショナリーの本文から、日本語の意味の部分だけを取り出す
+function japanesePart(text){
+  const parts = String(text || '').split(/^==(?!=)\s*(.+?)\s*==\s*$/m);
+  let body = '';
+  for(let i = 1; i < parts.length; i += 2) if(/日本語|漢字/.test(parts[i])) body += parts[i + 1];
+  const skip = /発音|語源|派生|関連|翻訳|脚注|参照|異表記|アナグラム|コード|字源|筆順|点字|熟語|成句|対義|類義|同音|諸言語|活用|複合/;
+  const out = [];
+  let hide = false;
+  body.split('\n').forEach(line => {
+    const t = line.trim();
+    const head = t.match(/^={3,}\s*(.+?)\s*={3,}$/);
+    if(head){ hide = skip.test(head[1]); if(!hide) out.push('【' + head[1] + '】'); }
+    else if(t && !hide && !/^[―—]|〔[^〕]*年|会議録/.test(t)) out.push(t);   // 長い用例（本や議事録からの引用）は省く
+  });
+  // 中身の無い見出しは出さない
+  return out.filter((t, i) => !(t.startsWith('【') && (!out[i + 1] || out[i + 1].startsWith('【')))).join('\n').slice(0, 600);
+}
+async function wikiExtract(host, word, intro){
+  const url = 'https://' + host + '/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&origin=*' +
+    (intro ? '&exintro=1' : '&exsectionformat=wiki') + '&titles=' + encodeURIComponent(word);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try{
+    const res = await fetch(url, { signal: ctl.signal });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const pages = ((await res.json()).query || {}).pages || {};
+    return (Object.values(pages)[0] || {}).extract || '';
+  } finally { clearTimeout(timer); }
+}
+async function showMeaning(word){
+  ui.lookShown = word;
+  const q = encodeURIComponent(word);
+  const link = (label, url) => '<a class="v2-btn small" href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
+  const links = '<div class="look-links">' + link('Google', 'https://www.google.com/search?q=' + q + '+%E6%84%8F%E5%91%B3') +
+    link('コトバンク', 'https://kotobank.jp/search?q=' + q) + link('Weblio', 'https://www.weblio.jp/content/' + q) + '</div>';
+  const draw = html => { const el = $('lookResult'); if(el && ui.lookShown === word) el.innerHTML = '<b>' + esc(word) + '</b>' + html + links; };
+  draw('<div class="v2-sub">意味を調べています…</div>');
+  const got = await Promise.allSettled([wikiExtract('ja.wiktionary.org', word), wikiExtract('ja.wikipedia.org', word, true)]);
+  const dict = got[0].status === 'fulfilled' ? japanesePart(got[0].value) : '';
+  const wiki = got[1].status === 'fulfilled' ? got[1].value.trim() : '';
+  const card = (name, text) => text ? '<div class="look-card"><small>' + name + '</small>' + esc(text.length > 600 ? text.slice(0, 600) + '…' : text) + '</div>' : '';
+  draw(card('ウィクショナリー（辞書）', dict) + card('ウィキペディア', wiki.length > 300 ? wiki.slice(0, 300) + '…' : wiki) ||
+    '<div class="v2-sub">' + (got.every(g => g.status === 'rejected') ? '意味を取り込めませんでした（通信を確かめてください）。言葉は記録しました。' : 'ここでは見つかりませんでした。下のボタンで調べられます。') + '</div>');
+}
+$('readingOverlay').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('lookWord');
+  const w = input ? oneLine(input.value).trim().slice(0, 60) : '';
+  if(!w) return;
+  addWord(w);
+  input.value = ''; input.blur();
+  showMeaning(w);
+});
+/* ---------- ちょい読み（元の本は止めて、別の本を短い1回として記録する） ---------- */
+function openAsideSheet(){
+  const s = activeSession;
+  if(!s || !s.start || s.parent) return;
+  // いつもちょい読みする本を上に
+  const lastAside = b => (plusOf(b).sessions || []).reduce((t, x) => x.aside ? Math.max(t, x.end) : t, 0);
+  const list = books.filter(b => b.id !== s.bookId && (lastAside(b) || b.status === 'reading' || b.status === 'stay'))
+    .sort((a, b) => lastAside(b) - lastAside(a) || lastTouched(b) - lastTouched(a)).slice(0, 12);
+  const row = b => '<button type="button" class="quick-action" data-aside="' + esc(b.id) + '">' + coverHTML(b) + '<span>' + esc(oneLine(b.title)) + '<small>' + (lastAside(b) ? '前にもちょい読み・' : '') + statusLabelMap[b.status] + '</small></span></button>';
+  const el = openSheet('どの本をちょい読みする？', '<div class="v2-sub" style="margin-bottom:10px">いまの本の時計は止まります。戻るボタンを押すと、読んだ時間がその本に記録されます。</div>' + list.map(row).join('') +
+    '<label class="v2-label">ほかの本</label><select class="v2-input" id="asideOther"><option value="">本を選ぶ</option>' + bookOptions('') + '</select>');
+  el.querySelectorAll('[data-aside]').forEach(btn => btn.addEventListener('click', () => { closeSheet(); startAside(btn.dataset.aside); }));
+  el.querySelector('#asideOther').addEventListener('change', e => { if(e.target.value){ const id = e.target.value; closeSheet(); startAside(id); } });
+}
+function startAside(bookId){
+  const main = activeSession;
+  const b = bookById(bookId);
+  if(!main || !main.start || main.parent || !b) return;
+  if(bookId === main.bookId){ showToast('いま読んでいる本です'); return; }
+  if(!main.pausedAt) main.pausedAt = Date.now();
+  activeSession = { id: newId('s'), bookId, start: 0, pausedAt: 0, pausedMs: 0, startPage: b.status === 'done' ? null : currentPageOf(b) || null, parent: main };
+  beginTimer();
+}
+// 1回分を本の記録に入れる
+function recordSession(bookId, s, ms, startPage, endPage, total){
+  const end = Date.now();
+  const rec = { id: s.id, start: s.start, end, elapsed: ms, paused: Math.max(0, end - s.start - elapsedOf(s) - (s.lookupMs || 0)), startPage, endPage };
+  if(s.lookupMs) rec.lookupMs = s.lookupMs;
+  if((s.words || []).length) rec.words = s.words;
+  if(s.parent) rec.aside = true;
+  updateBook(bookId, plus => {
+    plus.sessions = (plus.sessions || []).concat(rec);
+    if(endPage) plus.currentPage = endPage;
+    if(total) plus.totalPages = total;
+  });
+}
+function finishAside(){
+  const s = activeSession;
+  if(!s || !s.parent) return;
+  const ms = elapsedOf(s), b = bookById(s.bookId);
+  // 開いてすぐ戻ったときは、記録を残さない
+  const keep = !!b && (ms >= 5000 || !!s.lookupMs || (s.words || []).length > 0);
+  const startPage = s.startPage, endPage = pageNum(s.endPage);
+  if(keep) recordSession(b.id, s, ms, startPage, endPage != null && (startPage == null || endPage >= startPage) ? endPage : null);
+  endSession(); openReading(); refreshActive();
+  showToast((keep ? '『' + oneLine(b.title) + '』' + durationText(ms) + 'を記録。' : '') + '元の本は止まっています。「再開」を押してください');
 }
 $('readingOverlay').addEventListener('input', e => {
-  if(e.target.id !== 'readStart' || !activeSession) return;
-  activeSession.startPage = pageNum(e.target.value);
+  const key = e.target.id === 'readStart' ? 'startPage' : e.target.id === 'readEnd' ? 'endPage' : '';
+  if(!key || !activeSession) return;
+  activeSession[key] = pageNum(e.target.value);
   writeJSON(SESSION_KEY, activeSession);
 });
 $('readingOverlay').addEventListener('click', e => {
@@ -475,17 +650,47 @@ $('readingOverlay').addEventListener('click', e => {
   else if(act === 'quote') openQuoteSheet(activeSession.bookId);
   else if(act === 'end') openEndSheet();
   else if(act === 'start') beginTimer();
+  else if(act === 'lookup') startLookup();
+  else if(act === 'resume') stopLookup(true);
+  else if(act === 'away') stopLookup(false);
+  else if(act === 'aside') openAsideSheet();
+  else if(act === 'back') finishAside();
+  else if(act === 'again'){ const x = (activeSession.words || [])[t.dataset.i]; if(x) showMeaning(x.w); }
+  else if(act === 'unword'){
+    activeSession.words = (activeSession.words || []).filter((x, i) => i !== Number(t.dataset.i));
+    writeJSON(SESSION_KEY, activeSession);
+    $('lookWords').innerHTML = lookWordsHTML(activeSession);
+  }
   else if(act === 'minus' || act === 'plus'){
     const input = $('readStart');
     input.value = Math.max(0, (pageNum(input.value) || 0) + (act === 'plus' ? 1 : -1));
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  } else {
+  } else if(act === 'pause'){
     activeSession.pausedAt = Date.now();
     writeJSON(SESSION_KEY, activeSession);
     renderReading(); renderMini();
   }
 });
-function endSession(){ activeSession = null; writeJSON(SESSION_KEY, null); ui.readingOpen = false; closeSheet(); renderReading(); renderMini(); }
+// ちょい読みを終えたときは、止めておいた元の本に戻る
+function endSession(){ activeSession = (activeSession && activeSession.parent) || null; writeJSON(SESSION_KEY, activeSession); ui.readingOpen = false; closeSheet(); renderReading(); renderMini(); }
+// 時間の入力欄（分と秒）
+function timeFieldsHTML(id, label, ms){
+  const t = ms == null ? null : Math.round(ms / 1000);
+  const one = (suffix, value, unit) => '<span><input class="v2-input" id="' + id + suffix + '" type="number" inputmode="numeric" min="0" placeholder="0" value="' + value + '" aria-label="' + label + '（' + unit + '）">' + unit + '</span>';
+  return '<label class="v2-label">' + label + '</label><div class="time-fields">' + one('Min', t == null ? '' : Math.floor(t / 60), '分') + one('Sec', t == null ? '' : t % 60, '秒') + '</div>';
+}
+// 欄を触っていなければ、測ったままの細かい時間を使う
+function timeValue(el, id, ms){
+  const val = suffix => Math.max(0, parseInt(el.querySelector('#' + id + suffix).value, 10) || 0);
+  const typed = val('Min') * 60 + val('Sec');
+  return ms != null && typed === Math.round(ms / 1000) ? ms : typed * 1000;
+}
+const wordsText = list => (list || []).map(x => x.w).join('、');
+// 書き直した言葉の一覧。前からある言葉は調べた時刻を残す
+function wordsFrom(text, old, at){
+  return Array.from(new Set(String(text || '').split(/[、,，\n]+/).map(w => w.trim()).filter(Boolean)))
+    .map(w => (old || []).find(x => x.w === w) || { w, at });
+}
 function speedPreview(start, end, ms){
   if(start != null && end != null && end < start) return '今のページが、読み始めたページより前になっています';
   const n = sessionPages({ startPage: start, endPage: end });
@@ -500,18 +705,19 @@ function openEndSheet(){
   const s = activeSession;
   const b = bookById(s.bookId);
   const elapsed = elapsedOf(s);
-  const minutes = Math.max(1, Math.round(elapsed / 60000));
   const p = plusOf(b);
   const el = openSheet('読書終了',
     (b ? '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' : '<label class="v2-label">本を選ぶ</label><select class="v2-input" id="endBook">' + bookOptions('') + '</select>') +
     (settings.showPages ? pageFieldsHTML(s.startPage, s.endPage) : '') +
-    '<label class="v2-label">読んだ時間（分）' + (elapsed > 4 * 3600000 ? '　※長いので、止め忘れなら直してください' : '') + '</label><input class="v2-input" id="endMinutes" type="number" inputmode="numeric" min="1" value="' + minutes + '">' +
+    timeFieldsHTML('end', '読んだ時間' + (elapsed > 4 * 3600000 ? '　※長いので、止め忘れなら直してください' : ''), elapsed) +
+    (s.lookupMs || (s.words || []).length ? timeFieldsHTML('look', '調べもの時間（読んだ時間とは別）', s.lookupMs || 0) +
+      '<label class="v2-label">調べた言葉（「、」で区切る）</label><input class="v2-input" type="text" id="endWords" value="' + esc(wordsText(s.words)) + '">' : '') +
     '<label class="v2-label">全部で何ページ（任意）</label><input class="v2-input" id="endTotal" type="number" inputmode="numeric" value="' + esc(p.totalPages || '') + '">' +
     (b && b.status !== 'done' ? '<div class="set-line" style="margin-top:12px"><span>この本を読了にする</span><button type="button" class="v2-chip" id="endDone">読了にする</button></div>' : '') +
     '<button type="button" class="v2-btn fill" id="endSave" style="width:100%;margin-top:16px;padding:14px">記録する</button>' +
     '<button type="button" class="v2-btn quiet" id="endDiscard" style="width:100%;margin-top:10px">記録せずにやめる</button>');
   const q = sel => el.querySelector(sel);
-  const msOf = () => { const m = Math.max(1, parseInt(q('#endMinutes').value, 10) || minutes); return m === minutes ? Math.max(1000, elapsed) : m * 60000; };
+  const msOf = () => Math.max(1000, timeValue(el, 'end', elapsed) || elapsed);
   const startOf = () => q('#endStart') ? pageNum(q('#endStart').value) : s.startPage;
   const endOf = () => q('#endPage') ? pageNum(q('#endPage').value) : null;
   // 入れた途中のページは控えておく（閉じても消えない）
@@ -540,18 +746,18 @@ function openEndSheet(){
     const startPage = startOf(), endPage = endOf();
     if(startPage != null && endPage != null && endPage < startPage){ showToast('ページの数字を確かめてください'); return; }
     const total = pageNum(q('#endTotal').value);
-    const end = Date.now();
-    updateBook(bookId, plus => {
-      plus.sessions = (plus.sessions || []).concat({ id: s.id, start: s.start, end, elapsed: ms, paused: Math.max(0, end - s.start - elapsed), startPage, endPage });
-      if(endPage) plus.currentPage = endPage;
-      if(total) plus.totalPages = total;
-    });
+    if(q('#endWords')){
+      s.lookupMs = timeValue(el, 'look', s.lookupMs || 0);
+      s.words = wordsFrom(q('#endWords').value, s.words, Date.now());
+    }
+    recordSession(bookId, s, ms, startPage, endPage, total);
+    const looked = lookupSummary([s]);
     const title = oneLine(bookById(bookId).title);
     const n = sessionPages({ startPage, endPage });
     el.oninput = null;
     endSession();
     if(done) markDone(bookId);
-    else showToast(n ? durationText(ms) + 'で' + n + 'ページ。1ページ ' + perPageText(ms / n) : '『' + title + '』を' + durationText(ms) + '読みました');
+    else showToast((n ? durationText(ms) + 'で' + n + 'ページ。1ページ ' + perPageText(ms / n) : '『' + title + '』を' + durationText(ms) + '読みました') + (looked ? '（調べもの ' + looked + '）' : ''));
     refreshActive();
   });
   q('#endDiscard').addEventListener('click', () => {
@@ -566,16 +772,17 @@ function openSessionSheet(bookId, sessionId){
   if(!b) return;
   const old = (plusOf(b).sessions || []).find(x => x.id === sessionId) || null;
   const date = old ? dateOfMs(old.start) : todayStr();
-  const minutes = old ? Math.max(1, Math.round(old.elapsed / 60000)) : '';
   const el = openSheet(old ? '読書の記録を直す' : '読書の記録を足す',
     '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' +
     pageFieldsHTML(old ? old.startPage : currentPageOf(b) || null, old ? old.endPage : null) +
-    '<label class="v2-label">読んだ時間（分）</label><input class="v2-input" id="endMinutes" type="number" inputmode="numeric" min="1" value="' + minutes + '">' +
+    timeFieldsHTML('end', '読んだ時間', old ? old.elapsed : null) +
+    timeFieldsHTML('look', '調べもの時間（任意）', old && old.lookupMs ? old.lookupMs : null) +
+    '<label class="v2-label">調べた言葉（任意・「、」で区切る）</label><input class="v2-input" type="text" id="endWords" value="' + esc(wordsText(old && old.words)) + '">' +
     '<label class="v2-label">読んだ日</label><input class="v2-input" id="sesDate" type="date" value="' + date + '" max="' + todayStr() + '">' +
     '<button type="button" class="v2-btn fill" id="sesSave" style="width:100%;margin-top:16px;padding:14px">保存</button>' +
     (old ? '<button type="button" class="v2-btn quiet" id="sesDelete" style="width:100%;margin-top:10px;color:var(--danger)">この記録を削除する</button>' : ''));
   const q = sel => el.querySelector(sel);
-  const msOf = () => { const m = parseInt(q('#endMinutes').value, 10) || 0; return m <= 0 ? 0 : old && m === minutes ? old.elapsed : m * 60000; };
+  const msOf = () => timeValue(el, 'end', old ? old.elapsed : null);
   el.oninput = () => {
     const start = pageNum(q('#endStart').value);
     q('#endPage').dataset.base = start || 0;
@@ -590,6 +797,10 @@ function openSessionSheet(bookId, sessionId){
     if(startPage != null && endPage != null && endPage < startPage){ showToast('ページの数字を確かめてください'); return; }
     const start = old && day === date ? old.start : new Date(day + 'T' + (old ? new Date(old.start).toTimeString().slice(0, 8) : '12:00:00')).getTime();
     const rec = Object.assign({ id: newId('s'), paused: 0, manual: true }, old, { start, end: start + ms, elapsed: ms, startPage, endPage });
+    rec.lookupMs = timeValue(el, 'look', old && old.lookupMs ? old.lookupMs : null);
+    rec.words = wordsFrom(q('#endWords').value, old && old.words, start);
+    if(!rec.lookupMs) delete rec.lookupMs;
+    if(!rec.words.length) delete rec.words;
     updateBook(bookId, plus => {
       plus.sessions = (plus.sessions || []).filter(x => x.id !== rec.id).concat(rec).sort((a, c) => a.start - c.start);
       if(endPage && endPage > (plus.currentPage || 0)) plus.currentPage = endPage;
@@ -613,14 +824,17 @@ function renderMini(){
   document.querySelector('.phone').classList.toggle('has-mini', show);
   if(!show) return;
   const b = bookById(activeSession.bookId);
-  el.innerHTML = coverHTML(b) + '<span class="t">' + (!activeSession.start ? '開始前' : activeSession.pausedAt ? '一時停止中' : '読書中') + '・' + esc(b ? oneLine(b.title) : '') +
-    '<b id="miniTime">' + (settings.showTime ? clockText(elapsedOf(activeSession)) : '') + '</b></span><button type="button" class="v2-btn small">開く</button>';
+  const looking = !!activeSession.lookingAt;
+  const state = !activeSession.start ? '開始前' : looking ? '調べもの中' : (activeSession.parent ? 'ちょい読み' : '') + (activeSession.pausedAt ? '一時停止中' : activeSession.parent ? '中' : '読書中');
+  el.innerHTML = coverHTML(b) + '<span class="t">' + state + '・' + esc(b ? oneLine(b.title) : '') +
+    '<b id="miniTime">' + (settings.showTime ? clockText(looking ? lookupMsOf(activeSession) : elapsedOf(activeSession)) : '') + '</b></span><button type="button" class="v2-btn small">開く</button>';
 }
 $('miniReading').addEventListener('click', openReading);
 setInterval(() => {
-  if(!activeSession || !activeSession.start || activeSession.pausedAt || document.visibilityState === 'hidden') return;
-  const t = clockText(elapsedOf(activeSession));
-  const a = $('readingTime'), m = $('miniTime');
+  const looking = !!(activeSession && activeSession.lookingAt);
+  if(!activeSession || !activeSession.start || (activeSession.pausedAt && !looking) || document.visibilityState === 'hidden') return;
+  const t = clockText(looking ? lookupMsOf(activeSession) : elapsedOf(activeSession));
+  const a = $(looking ? 'lookTime' : 'readingTime'), m = $('miniTime');
   if(a) a.textContent = t;
   if(m && settings.showTime) m.textContent = t;
 }, 1000);
@@ -916,6 +1130,7 @@ function openSoldSheet(bookId){
 }
 
 /* ---------- ホーム ---------- */
+const unitsHTML = ms => durationText(ms).replace(/(時間|分|秒未満|秒)/g, '<small>$1</small>');
 function renderHome(){
   const el = $('homeBody');
   const reading = currentReading();
@@ -939,7 +1154,7 @@ function renderHome(){
   const week = totalsFor(periodRange('week', 0));
   const todays = allSessions().filter(s => s.date === today);
   const todayRead = speedOf(todays), todayTime = todays.reduce((a, s) => a + s.elapsed, 0);
-  const todayText = todayRead.pages ? todayRead.pages + '<small>ページ</small> ' + Math.round(todayRead.ms / 60000) + '<small>分</small>' : Math.round(todayTime / 60000) + '<small>分</small>';
+  const todayText = todayRead.pages ? todayRead.pages + '<small>ページ</small> ' + unitsHTML(todayRead.ms) : unitsHTML(todayTime);
   const month = totalsFor(periodRange('month', 0));
   const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div></div>';
   el.innerHTML =
@@ -1034,7 +1249,7 @@ function summaryHTML(){
   return '<div class="sum"><div class="v2-seg">' + [['week', '週'], ['month', '月'], ['year', '年'], ['all', '全体']].map(p => '<button type="button" data-period="' + p[0] + '" class="' + (ui.period === p[0] ? 'on' : '') + '">' + p[1] + '</button>').join('') + '</div>' +
     (ui.period === 'all' ? '' : '<div class="v2-nav"><button type="button" data-step="-1" aria-label="前へ">‹</button><b>' + range.label + '</b><button type="button" data-step="1" aria-label="次へ"' + (ui.periodOffset >= 0 ? ' disabled' : '') + '>›</button></div>') +
     '<div class="tiles">' + tiles.join('') + '</div>' + asset +
-    speedHTML(range) + paceHTML() + emotionHTML(range) +
+    speedHTML(range) + lookupHTML(range) + paceHTML() + emotionHTML(range) +
     '<div class="v2-sec"><h2>直近6か月</h2></div><div class="v2-card"><div class="v2-seg">' + trends.map(x => '<button type="button" data-trend="' + x[0] + '" class="' + (tr[0] === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div><div class="bars">' + bars + '</div></div>' +
     (genres ? '<div class="v2-sec"><h2>ジャンル</h2></div><div class="v2-card">' + genres + '</div>' : '') +
     buildGenreCard(t.done) + buildGenreRatingCard(t.done) + authorHTML(t.done) + buildPaceCard(t.done) +
@@ -1074,10 +1289,24 @@ function speedHTML(range){
   const avg = wholes.length ? wholes.reduce((s, r) => s + r.whole, 0) / wholes.length : 0;
   const cell = (k, v, d) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>';
   const row = r => '<button type="button" class="speed-row" data-open="' + esc(r.b.id) + '"><b>' + esc(oneLine(r.b.title)) + '</b>' +
-    '<span class="all">' + r.v.pages + 'ページを' + durationText(r.v.ms) + '</span><span>1ページ <em>' + perPageText(r.v.perPage) + '</em></span><span>1冊 <em>' + (r.whole ? '約' + durationText(r.whole) : '—') + '</em></span></button>';
+    '<span class="all">' + r.v.pages + 'ページを' + durationText(r.v.ms) + '</span><span>1ページ <em>' + perPageText(r.v.perPage) + '</em></span><span>1冊 <em>' + (r.whole ? '約' + roughText(r.whole) : '—') + '</em></span></button>';
   return head + '<div class="v2-card"><div class="speed-main"><em>' + num(total.pages) + '</em>ページを<em>' + durationText(total.ms) + '</em></div>' +
-    '<div class="stat-row two">' + cell('1ページあたり', perPageText(total.perPage), '') + cell('1冊あたり', avg ? durationText(avg) : '—', avg ? wholes.length + '冊の平均' : '') + '</div>' +
+    '<div class="stat-row two">' + cell('1ページあたり', perPageText(total.perPage), '') + cell('1冊あたり', avg ? roughText(avg) : '—', avg ? wholes.length + '冊の平均' : '') + '</div>' +
     '<div class="v2-sub" style="margin:8px 0 4px">※タイマーで測ってページを入れた' + total.counted + '回だけの数字です（測っていない読書は入りません）。1冊は「1ページの速さ×全ページ」の目安です。</div>' +
+    rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? '<details><summary class="v2-link">ほかの本（' + (rows.length - 5) + '冊）</summary>' + rows.slice(5).map(row).join('') + '</details>' : '') + '</div>';
+}
+// まとめ：調べもの。どの本でどれだけ言葉を調べたか
+function lookupHTML(range){
+  const list = allSessions().filter(s => (s.lookupMs || (s.words || []).length) && (range.from === '' || (s.date >= range.from && s.date <= range.to)));
+  if(!list.length) return '';
+  const byBook = new Map();
+  list.forEach(s => byBook.set(s.book.id, (byBook.get(s.book.id) || []).concat(s)));
+  const count = l => l.reduce((n, s) => n + (s.words || []).length, 0);
+  const rows = Array.from(byBook.values()).sort((a, c) => count(c) - count(a));
+  const recent = list.reduce((out, s) => out.concat(s.words || []), []).sort((a, c) => c.at - a.at);
+  const row = l => '<button type="button" class="speed-row" data-open="' + esc(l[0].book.id) + '"><b>' + esc(oneLine(l[0].book.title)) + '</b><span class="all">' + (lookupSummary(l) || '記録あり') + '</span></button>';
+  return '<div class="v2-sec"><h2>調べもの</h2><span class="v2-sub">' + lookupSummary(list) + '</span></div><div class="v2-card">' +
+    (recent.length ? '<div class="look-tags">' + recent.slice(0, 20).map(x => '<span>' + esc(x.w) + '</span>').join('') + '</div>' : '') +
     rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? '<details><summary class="v2-link">ほかの本（' + (rows.length - 5) + '冊）</summary>' + rows.slice(5).map(row).join('') + '</details>' : '') + '</div>';
 }
 // 通帳の札の下：使ったお金と戻ってきたお金（読了した本の記録だけ）
@@ -1222,7 +1451,13 @@ function v2DetailTop(b){
   if(settings.showTime && time && !(settings.showPages && speed.perPage)) html += '<div class="d-line"><span>測った時間</span><b>' + durationText(time) + '<span class="v2-sub">　ページ未記録</span></b></div>';
   if(settings.showTime && settings.showPages && speed.perPage) html += '<div class="d-line"><span>測った記録</span><b>' + speed.pages + 'ページを' + durationText(speed.ms) + '</b></div>' +
     '<div class="d-line"><span>1ページあたり</span><b>' + perPageText(speed.perPage) + '</b></div>' +
-    '<div class="d-line"><span>1冊あたり</span><b>' + (p.totalPages ? '約' + durationText(speed.perPage * p.totalPages) + '<span class="v2-sub">　全' + p.totalPages + 'ページ分</span>' : '<span class="v2-sub">全ページ数を入れると出ます</span>') + '</b></div>';
+    '<div class="d-line"><span>1冊あたり</span><b>' + (p.totalPages ? '約' + roughText(speed.perPage * p.totalPages) + '<span class="v2-sub">　全' + p.totalPages + 'ページ分</span>' : '<span class="v2-sub">全ページ数を入れると出ます</span>') + '</b></div>';
+  const looked = lookupSummary(sessions);
+  if(looked){
+    const words = sessions.reduce((out, s) => out.concat(s.words || []), []).sort((a, c) => c.at - a.at);
+    html += '<div class="d-line"><span>調べもの</span><b>' + looked + '</b></div>' +
+      (words.length ? '<details class="sessions"><summary>調べた言葉（' + words.length + '語）</summary><div class="look-tags">' + words.map(x => '<span>' + esc(x.w) + '</span>').join('') + '</div></details>' : '');
+  }
   html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する');
   html += line('購入金額', 'paid', hasPaid(b) ? '<span class="num">' + yen(p.paid) + '</span>' : '', '分かれば入れる');
   const sold = soldOf(b);
@@ -1231,7 +1466,8 @@ function v2DetailTop(b){
     if(sessions.length) html += '<details class="sessions"><summary>読書の履歴（' + sessions.length + '回）</summary>' + sessions.map(s => {
       const n = sessionPages(s);
       const pages = n ? 'p.' + s.startPage + '→' + s.endPage + '・1ページ ' + perPageText(s.elapsed / n) : 'ページ未記録';
-      return '<div><span>' + esc(dateOfMs(s.start).replace(/-/g, '.')) + '・' + durationText(s.elapsed) + (settings.showPages ? '<small' + (n ? '' : ' class="unset"') + '>' + pages + '</small>' : '') +
+      const l = lookupSummary([s]);
+      return '<div><span>' + esc(dateOfMs(s.start).replace(/-/g, '.')) + '・' + durationText(s.elapsed) + (s.aside ? '・ちょい読み' : '') + (settings.showPages ? '<small' + (n ? '' : ' class="unset"') + '>' + pages + '</small>' : '') + (l ? '<small>調べもの ' + l + '</small>' : '') +
         '</span><button type="button" class="v2-link" data-edit-session="' + esc(s.id) + '">直す</button></div>';
     }).join('') + '</details>';
     html += '<button type="button" class="v2-link" data-d="addSession">＋ 読書の記録を手で足す</button>';
