@@ -15,7 +15,7 @@ let ft = null;   // { bookId, base, start, off, pausedAt, hiddenAt }
 const ftBar = document.createElement('div');
 ftBar.className = 'form-timer';
 ftBar.hidden = true;
-ftBar.innerHTML = '<span class="ft-label">読書メモ時間</span><b class="ft-time num"></b><button type="button" class="ft-pause"></button>';
+ftBar.innerHTML = '<span class="ft-label">編集時間</span><b class="ft-time num"></b><button type="button" class="ft-pause"></button>';
 document.querySelector('#screenForm > .topbar').appendChild(ftBar);
 
 const ftElapsed = () => !ft || !ft.start ? 0 : Math.max(0, (ft.pausedAt || Date.now()) - ft.start - ft.off);
@@ -25,7 +25,7 @@ function ftDraw(){
   if(ftBar.hidden) return;
   ftBar.classList.toggle('paused', !!ft.pausedAt);
   ftBar.querySelector('.ft-time').textContent = settings.showTime ? clockText(ftElapsed()) : '';
-  ftBar.querySelector('.ft-label').textContent = ft.pausedAt ? '読書メモ時間（停止中）' : '読書メモ時間';
+  ftBar.querySelector('.ft-label').textContent = ft.pausedAt ? '編集時間（停止中）' : '編集時間';
   ftBar.querySelector('.ft-pause').textContent = ft.pausedAt ? '再開' : '一時停止';
 }
 function ftTick(){
@@ -70,7 +70,7 @@ function askMemoTime(x){
   const b = bookById(x.bookId);
   if(!b){ writeJSON(FT_KEY, null); return; }
   let complete = false;
-  const el = openSheet('読書メモの時間を記録する？',
+  const el = openSheet('編集の時間を記録する？',
     '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' +
     '<div class="ft-big num">' + durationText(x.rec.elapsed) + '</div>' +
     (phaseOf(b) === 'wait' ? '<div class="set-line"><span>この本の読書メモは終わり</span><button type="button" class="v2-chip" id="ftDone" aria-pressed="false">完了にする</button></div>' : '') +
@@ -83,7 +83,7 @@ function askMemoTime(x){
     if(complete) setPhase(b.id, 'complete');
     writeJSON(FT_KEY, null);
     closeSheet(); refreshActive();
-    showToast('読書メモ ' + durationText(x.rec.elapsed) + ' を記録しました');
+    showToast('編集 ' + durationText(x.rec.elapsed) + ' を記録しました');
   });
   el.querySelector('#ftSkip').addEventListener('click', () => { writeJSON(FT_KEY, null); closeSheet(); });
 }

@@ -13,7 +13,7 @@
 const PHASE_FROM = '2026-11-28';   // この日以降に読み終えた本は、自動で「メモ待ち」
 const NUDGE_DAYS = 3;
 const PHASES = [['wait', 'メモ待ち'], ['complete', '完了']];
-const MEMO_TIME = '読書メモ';
+const MEMO_TIME = '編集';   // 付箋・感想・きっかけを書く時間は、まとめて「編集」
 const kindOf = s => (s && s.kind) || 'read';
 
 /* ---------- 段階 ---------- */
@@ -35,13 +35,23 @@ const allWork = () => books.reduce((out, b) => out.concat(workOf(b).map(w => Obj
 const asLook = w => Object.assign({}, w, { lookupMs: (w.lookupMs || 0) + (w.kind === 'lookup' ? w.elapsed : 0) });
 const lookLogs = (sessions, work) => sessions.concat(work.map(asLook)).filter(s => s.lookupMs || (s.words || []).length);
 const TIME_KINDS = [['read', '読書', '#66BA84'], ['look', '調べもの', '#6296BF'], ['memo', MEMO_TIME, '#E5A052']];
+// read は読書の回の全部（調べもの込み）。inside はそのうち調べものの分で、合計には二重に足さない
 function timeParts(sessions, work){
   const sum = (list, f) => list.reduce((n, x) => n + (f(x) || 0), 0);
-  return { read: sum(sessions, s => s.elapsed), look: sum(lookLogs(sessions, work), s => s.lookupMs), memo: sum(work.filter(w => w.kind === 'memo'), w => w.elapsed) };
+  const read = sum(sessions, readMs), inside = Math.min(read, sum(sessions, s => s.lookupMs));
+  return { read, inside, look: inside + sum(work.map(asLook), s => s.lookupMs), memo: sum(work.filter(w => w.kind === 'memo'), w => w.elapsed) };
 }
-const partsTotal = t => TIME_KINDS.reduce((n, k) => n + t[k[0]], 0);
-const partsBar = t => '<span class="time-bar">' + TIME_KINDS.map(k => t[k[0]] ? '<i style="width:' + (t[k[0]] / partsTotal(t) * 100) + '%;background:' + k[2] + '"></i>' : '').join('') + '</span>';
-const partsRows = t => TIME_KINDS.map(k => '<div class="time-line"><i style="background:' + k[2] + '"></i><span>' + k[1] + '</span><b class="num">' + (t[k[0]] ? durationText(t[k[0]]) : '—') + '</b><small class="num">' + (t[k[0]] ? Math.round(t[k[0]] / partsTotal(t) * 100) + '%' : '') + '</small></div>').join('');
+const partsTotal = t => t.read + (t.look - t.inside) + t.memo;
+const partsBar = t => { const v = { read: t.read - t.inside, look: t.look, memo: t.memo }; return '<span class="time-bar">' + TIME_KINDS.map(k => v[k[0]] ? '<i style="width:' + (v[k[0]] / partsTotal(t) * 100) + '%;background:' + k[2] + '"></i>' : '').join('') + '</span>'; };
+function partsRows(t){
+  const pct = n => n ? Math.round(n / partsTotal(t) * 100) + '%' : '';
+  const row = (color, name, ms, note, cls) => '<div class="time-line' + (cls || '') + '"><i style="background:' + color + '"></i><span>' + name + '</span><b class="num">' + (ms ? durationText(ms) : '—') + '</b><small class="num">' + note + '</small></div>';
+  const [read, look, memo] = TIME_KINDS, alone = t.look - t.inside;
+  return row(read[2], read[1], t.read, pct(t.read)) +
+    (t.inside ? row(look[2], 'うち調べもの', t.inside, '', ' sub') : '') +
+    (alone || !t.inside ? row(look[2], t.inside ? '調べものだけの回' : look[1], alone, pct(alone)) : '') +
+    row(memo[2], memo[1], t.memo, pct(t.memo));
+}
 // まとめ：時間の内訳
 function breakdownHTML(range){
   if(!settings.showTime) return '';
@@ -55,7 +65,7 @@ function breakdownHTML(range){
     .filter(r => partsTotal(r.t)).sort((a, c) => partsTotal(c.t) - partsTotal(a.t));
   const row = r => '<button type="button" class="time-book" data-open="' + esc(r.b.id) + '"><b>' + esc(oneLine(r.b.title)) + '</b><span class="num">' + durationText(partsTotal(r.t)) + '</span>' + partsBar(r.t) + '</button>';
   return head + '<div class="v2-card">' + partsBar(t) + partsRows(t) +
-    '<div class="v2-sub" style="margin:8px 0 2px">※タイマーで測った分と、手で足した分の数字です。</div>' +
+    '<div class="v2-sub" style="margin:8px 0 2px">※タイマーで測った分と、手で足した分の数字です。調べものは読書時間の内数です。</div>' +
     '<div class="v2-label">本ごと</div>' + rows.slice(0, 5).map(row).join('') +
     (rows.length > 5 ? '<details><summary class="v2-link">ほかの本（' + (rows.length - 5) + '冊）</summary>' + rows.slice(5).map(row).join('') + '</details>' : '') + '</div>';
 }
@@ -130,20 +140,21 @@ function workRecord(s, ms){
   return rec;
 }
 // メモ・調べものの回を終える／手で足す／あとから直す
-function openWorkSheet(bookId, workId, live){
+function openWorkSheet(bookId, workId, live, opts){
   const b = bookById(bookId);
   if(!b) return;
   const old = live ? null : workOf(b).find(w => w.id === workId) || null;
   const src = live || old;
   let kind = src ? src.kind : 'memo', complete = false;
   const ms = live ? (live.kind === 'lookup' ? live.lookupMs || 0 : elapsedOf(live)) : old ? old.elapsed : null;
-  const date = src ? dateOfMs(src.start) : todayStr();
+  const date = src ? dateOfMs(src.start) : (opts && opts.date) || todayStr();
+  const done = () => { if(opts && opts.done) opts.done(); };
   const chip = (attr, v, label, on) => '<button type="button" class="v2-chip' + (on ? ' on' : '') + '" ' + attr + '="' + v + '">' + label + '</button>';
-  const el = openSheet(live ? (kind === 'memo' ? 'メモの時間を記録' : '調べもの時間を記録') : old ? '記録を直す' : 'メモ・調べものの時間を足す',
+  const el = openSheet(live ? (kind === 'memo' ? '編集の時間を記録' : '調べもの時間を記録') : old ? '記録を直す' : '編集・調べものの時間を足す',
     '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' +
-    (live ? '' : '<label class="v2-label">種類</label><div class="v2-chips">' + chip('data-k', 'memo', 'メモ', kind === 'memo') + chip('data-k', 'lookup', '調べもの', kind === 'lookup') + '</div>') +
+    (live ? '' : '<label class="v2-label">種類</label><div class="v2-chips">' + chip('data-k', 'memo', '編集', kind === 'memo') + chip('data-k', 'lookup', '調べもの', kind === 'lookup') + '</div>') +
     timeFieldsHTML('end', 'かかった時間', ms) +
-    (live && live.kind === 'memo' && live.lookupMs ? timeFieldsHTML('look', '調べもの時間（メモとは別）', live.lookupMs) : '') +
+    (live && live.kind === 'memo' && live.lookupMs ? timeFieldsHTML('look', '調べもの時間（編集とは別）', live.lookupMs) : '') +
     (kind === 'lookup' || (src && (src.words || []).length) || !live ? '<label class="v2-label">調べた言葉（任意・「、」で区切る）</label><input class="v2-input" type="text" id="endWords" value="' + esc(wordsText(src && src.words)) + '">' : '') +
     (live ? '' : '<label class="v2-label">日付</label><input class="v2-input" id="workDate" type="date" value="' + date + '" max="' + todayStr() + '">') +
     (b.status === 'done' && phaseOf(b) !== 'complete' ? '<div class="set-line" id="workDoneLine" style="margin-top:12px"><span>この本の読書メモは終わり</span><button type="button" class="v2-chip" id="workDone">完了にする</button></div>' : '') +
@@ -180,7 +191,7 @@ function openWorkSheet(bookId, workId, live){
       if(complete){ setPhase(bookId, 'complete'); showToast('読書メモ、完了です'); }
       else if(live) showToast(MEMO_TIME + ' ' + durationText(rec.elapsed) + ' を記録しました');
     } else if(live) showToast('調べもの ' + durationText(rec.elapsed) + ' を記録しました');
-    refreshActive();
+    refreshActive(); done();
   });
   if(q('#workDiscard')) q('#workDiscard').addEventListener('click', () => {
     if(!confirm('今回の時間は残りません。よいですか？')) return;
@@ -189,7 +200,7 @@ function openWorkSheet(bookId, workId, live){
   if(q('#workDelete')) q('#workDelete').addEventListener('click', () => {
     if(!confirm('この記録を削除しますか？')) return;
     updateBook(bookId, plus => { plus.work = (plus.work || []).filter(w => w.id !== old.id); });
-    closeSheet(); refreshActive();
+    closeSheet(); refreshActive(); done();
   });
 }
 
@@ -211,11 +222,11 @@ function workDetailHTML(b){
   const memos = work.filter(w => w.kind === 'memo');
   if(memos.length){
     const first = new Date(Math.min(...memos.map(w => w.start)));
-    html += '<div class="d-line"><span>メモの書き始め</span><b class="num">' + whenText(first.getTime()) + '</b></div>';
+    html += '<div class="d-line"><span>書き始め</span><b class="num">' + whenText(first.getTime()) + '</b></div>';
   }
-  if(work.length) html += '<details class="sessions"><summary>メモ・調べものの履歴（' + work.length + '回）</summary>' + work.map(w =>
+  if(work.length) html += '<details class="sessions"><summary>編集・調べものの履歴（' + work.length + '回）</summary>' + work.map(w =>
     '<div><span>' + whenText(w.start) + (settings.showTime ? '・' + durationText(w.elapsed) : '') + '<small>' + (w.kind === 'memo' ? MEMO_TIME : '調べもの') + (lookupSummary([w.kind === 'memo' ? w : { words: w.words }]) ? '・調べもの ' + lookupSummary([w.kind === 'memo' ? w : { words: w.words }]) : '') + '</small></span><button type="button" class="v2-link" data-edit-work="' + esc(w.id) + '">直す</button></div>').join('') + '</details>';
-  return html + '<button type="button" class="v2-link" data-addwork>＋ メモ・調べものの時間を手で足す</button>';
+  return html + '<button type="button" class="v2-link" data-addwork>＋ 編集・調べものの時間を手で足す</button>';
 }
 function whenText(ms){
   const d = new Date(ms);

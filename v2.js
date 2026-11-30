@@ -29,7 +29,7 @@ function genreColor(id){
 }
 
 let settings = readJSON(V2_SETTINGS_KEY, {});
-settings = Object.assign({ theme: 'light', showTime: true, showPages: true, bank: 'green', frog: true, dim: true }, settings);
+settings = Object.assign({ theme: 'light', showTime: true, showPages: true, bank: 'green', frog: true, dim: true, room: true }, settings);
 if(settings.look !== 2){   // 明るい色に作り替えたので、一度だけライトにする（設定でダークに戻せる）
   Object.assign(settings, { look: 2, theme: 'light', bank: OLD_COLORS[settings.bank] || settings.bank });
   try{ localStorage.setItem(V2_SETTINGS_KEY, JSON.stringify(settings)); }catch(e){ console.warn('設定を保存できませんでした', e); }
@@ -191,7 +191,7 @@ function renderSettings(){
   const toggle = (key, label) => '<div class="set-line"><span>' + label + '</span><button type="button" class="v2-chip' + (settings[key] ? ' on' : '') + '" data-toggle="' + key + '">' + (settings[key] ? '表示する' : '表示しない') + '</button></div>';
   $('settingsV2').innerHTML =
     '<div class="v2-sec"><h2>テーマ</h2></div><div class="v2-seg">' + seg.map(s => '<button type="button" data-theme-set="' + s[0] + '" class="' + (settings.theme === s[0] ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div>' +
-    '<div class="v2-sec"><h2>表示</h2></div><div class="v2-card">' + toggle('showTime', '読書時間') + toggle('showPages', 'ページ数・進み具合') + toggle('frog', 'かえる・読書中のなかま') + '<div class="set-line"><span>読書中は画面を暗くする</span><button type="button" class="v2-chip' + (settings.dim !== false ? ' on' : '') + '" data-toggle="dim">' + (settings.dim !== false ? '暗くする' : 'しない') + '</button></div>' +
+    '<div class="v2-sec"><h2>表示</h2></div><div class="v2-card">' + toggle('showTime', '読書時間') + toggle('showPages', 'ページ数・進み具合') + toggle('frog', 'かえる・読書中のなかま') + toggle('room', 'ホームの部屋の絵') + '<div class="set-line"><span>読書中は画面を暗くする</span><button type="button" class="v2-chip' + (settings.dim !== false ? ' on' : '') + '" data-toggle="dim">' + (settings.dim !== false ? '暗くする' : 'しない') + '</button></div>' +
     '<div class="set-line"><span>テーマの色（ボタン・本棚・通帳）</span></div><div class="swatches">' + BANK_COLORS.map(c => '<button type="button" data-bank="' + c[0] + '" class="' + (settings.bank === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" aria-label="テーマの色 ' + c[0] + '"></button>').join('') + '</div></div>';
   $('preV2Btn').style.display = localStorage.getItem('reading-log-pre-v2') ? '' : 'none';
 }
@@ -301,16 +301,20 @@ function lastTouched(b){
 function openQuickMenu(){
   const icon = d => '<svg viewBox="0 0 24 24">' + d + '</svg>';
   const target = activeSession ? bookById(activeSession.bookId) : currentReading()[0];
+  const item = (q, d, label, sub) => '<button type="button" class="quick-action" data-q="' + q + '">' + icon(d) + '<span>' + label + '<small>' + sub + '</small></span></button>';
   const el = openSheet('なにをする？',
-    '<button type="button" class="quick-action" data-q="quote">' + icon('<path d="M7 7h4v5a4 4 0 0 1-4 4M15 7h4v5a4 4 0 0 1-4 4"/>') + '<span>引用・セリフを残す<small>読んでいる途中の付箋。声でも入ります</small></span></button>' +
-    '<button type="button" class="quick-action" data-q="memo">' + icon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') + '<span>クイックメモ<small>思いついたことを、そのまま</small></span></button>' +
-    '<button type="button" class="quick-action" data-q="read">' + icon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>') + '<span>' + (activeSession ? 'タイマーの画面を開く' : 'タイマーを始める') + '<small>' + (activeSession && target ? esc(oneLine(target.title)) : '読書・メモ・調べもの') + '</small></span></button>' +
-    '<button type="button" class="quick-action" data-q="add">' + icon('<path d="M12 5v14M5 12h14"/>') + '<span>本を追加<small>バーコード・題名検索も使えます</small></span></button>');
+    item('read', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', activeSession ? 'タイマーの画面を開く' : '読む', activeSession && target ? esc(oneLine(target.title)) : 'タイマーで測る') +
+    item('pages', '<path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1ZM12 6v13"/>', 'ページだけ記録', 'きのうの分もすぐ入ります') +
+    item('memo', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 'メモを残す', '付箋・引用・思いつき') +
+    item('fix', '<path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/>', '記録を直す', '日付と本を選んで、あとから') +
+    item('add', '<path d="M12 5v14M5 12h14"/>', '本を追加', 'バーコード・題名検索'));
   el.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', () => {
     closeSheet();
-    if(btn.dataset.q === 'quote') openQuoteSheet(target ? target.id : '');
-    else if(btn.dataset.q === 'memo') openMemoSheet({});
-    else if(btn.dataset.q === 'add') openFormNew();
+    const q = btn.dataset.q;
+    if(q === 'memo') openMemoMenu(target ? target.id : '');
+    else if(q === 'pages') openQuickPages();
+    else if(q === 'fix') openFix();
+    else if(q === 'add') openFormNew();
     else if(activeSession) openReading();
     else openStartSheet();
   }));
@@ -404,9 +408,13 @@ const elapsedOf = s => s.start ? Math.max(0, baseElapsedOf(s) + (s.adjustMs || 0
 const pageNum = v => { const n = parseInt(v, 10); return n >= 0 ? n : null; };
 // その回に読んだページ数。読み始めと終わりの両方がある回だけ数える
 const sessionPages = s => s.startPage != null && s.endPage != null && s.endPage > s.startPage ? s.endPage - s.startPage : 0;
+// 読書の回の「読んだ時間」。調べもの時間は、その中の一部（内数）。
+// lookIn の無い古い回は調べもの時間を別に持っていたので、足してそろえる
+const readMs = s => (s.elapsed || 0) + (s.lookIn ? 0 : s.lookupMs || 0);
 function speedOf(list){
   let pages = 0, ms = 0, counted = 0;
-  list.forEach(s => { const n = sessionPages(s); if(n){ pages += n; ms += s.elapsed; counted++; } });
+  // 時間を測っていない回（ページだけの記録）は速さに入れない
+  list.forEach(s => { const n = sessionPages(s); if(n && readMs(s)){ pages += n; ms += readMs(s); counted++; } });
   return { pages, ms, counted, total: list.length, perPage: pages ? ms / pages : 0 };
 }
 function perPageText(ms){
@@ -454,6 +462,7 @@ function beginTimer(){
 }
 function openReading(){ if(!activeSession) return; ui.readingOpen = true; renderReading(); renderMini(); }
 function closeReading(){
+  if(activeSession && activeSession.lookingAt) stopLookup();
   if(activeSession && !activeSession.start){ endSession(); refreshActive(); return; }   // 開始前に閉じたら何も残さない
   ui.readingOpen = false; renderReading(); refreshActive();
 }
@@ -487,7 +496,7 @@ function renderReading(){
     '<h2>' + esc(b ? oneLine(b.title) : '本が見つかりません') + '</h2><div class="v2-sub">' + esc(b ? b.author : '') + '</div>' +
     '<div class="reading-time" id="readingTime"' + (settings.showTime ? '' : ' hidden') + '>' + clockText(lookOnly ? lookupMsOf(activeSession) : elapsedOf(activeSession)) + '</div>' +
     (aside && settings.showTime ? '<div class="nudge-secs"><button type="button" data-r="sec" data-by="-5">−5秒</button><button type="button" data-r="sec" data-by="5">＋5秒</button></div>' : '') +
-    (looked && !lookOnly ? '<div class="v2-sub">調べもの ' + looked + '（' + (memo ? 'メモ' : '読書') + '時間には入りません）</div>' : '') +
+    (looked && !lookOnly ? '<div class="v2-sub">うち調べもの ' + looked + '</div>' : '') +
     (settings.showPages && kind === 'read' ? '<div class="read-page"><label for="readStart">読み始めたページ</label><div><button type="button" data-r="minus" aria-label="1ページ戻す">−</button>' +
       '<input id="readStart" type="number" inputmode="numeric" min="0" placeholder="—" value="' + (activeSession.startPage == null ? '' : activeSession.startPage) + '">' +
       '<button type="button" data-r="plus" aria-label="1ページ進める">＋</button></div></div>' : '') +
@@ -513,26 +522,28 @@ function startLookup(){
   const s = activeSession;
   if(!s || !s.start || s.lookingAt) return;
   const now = Date.now();
-  // 離席の一時停止中に調べ始めたら、離席はそこで終わり。ここからは調べもの
-  if(s.pausedAt) s.pausedMs += now - s.pausedAt;
-  s.pausedAt = s.lookingAt = now;
+  // 読書の時計は止めない。一時停止中に調べ始めたら、一時停止はそこで終わり
+  if(kindOf(s) !== 'lookup' && s.pausedAt){ s.pausedMs += now - s.pausedAt; s.pausedAt = 0; }
+  if(kindOf(s) === 'lookup') s.pausedAt = now;
+  s.lookingAt = s.lookSeen = now;
+  delete s.lookOutAt;
   ui.lookShown = '';
   writeJSON(SESSION_KEY, s);
   renderReading(); renderMini();
   const input = $('lookWord');
   if(input) input.focus();
 }
-// resume=true なら読書を再開、false なら止めたまま（離席）
-function stopLookup(resume){
+// 調べもの区間を終える。at は区間が終わった時刻（アプリを離れていたときは離れた時刻）
+function stopLookup(at){
   const s = activeSession;
   if(!s || !s.lookingAt) return;
   const typed = $('lookWord') ? $('lookWord').value.trim() : '';
   if(typed) addWord(typed);
-  const now = Date.now();
-  s.lookupMs = (s.lookupMs || 0) + Math.max(0, now - s.lookingAt);
-  s.pausedMs += now - s.pausedAt;
+  const end = Math.min(Date.now(), at || Date.now());
+  s.lookupMs = (s.lookupMs || 0) + Math.max(0, end - s.lookingAt);
+  if(kindOf(s) === 'lookup') s.pausedAt = end;
   s.lookingAt = 0;
-  s.pausedAt = resume ? 0 : now;
+  delete s.lookOutAt; delete s.lookSeen;
   writeJSON(SESSION_KEY, s);
   renderReading(); renderMini();
 }
@@ -550,15 +561,17 @@ function renderLookup(){
   const s = activeSession;
   const b = bookById(s.bookId);
   const kind = kindOf(s);
-  $('readingOverlay').innerHTML = '<button type="button" class="v2-btn quiet small close" data-r="close">閉じる（調べもの時間は続きます）</button>' +
-    '<div class="state">調べもの中' + (kind === 'lookup' ? '' : '（' + (kind === 'memo' ? 'メモ' : '読書') + 'の時計は止まっています）') + '</div><div class="v2-sub">' + esc(b ? oneLine(b.title) : '') + '</div>' +
+  const only = kind === 'lookup';
+  $('readingOverlay').innerHTML = '<button type="button" class="v2-btn quiet small close" data-r="close">閉じる（調べものは終わります）</button>' +
+    '<div class="state">調べもの中' + (only ? '' : '（読書時間はそのまま進んでいます）') + '</div><div class="v2-sub">' + esc(b ? oneLine(b.title) : '') + '</div>' +
     '<div class="look-time num" id="lookTime"' + (settings.showTime ? '' : ' hidden') + '>' + clockText(lookupMsOf(s)) + '</div>' +
-    '<form class="look-form" id="lookForm"><input class="v2-input" id="lookWord" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="分からない言葉・漢字"><button type="submit" class="v2-btn fill">調べる</button></form>' +
+    '<form class="look-form" id="lookForm"><input class="v2-input" id="lookWord" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="言葉・漢字・うろ覚えの説明でも">' +
+    '<div class="look-go"><button type="submit" class="v2-btn fill" value="web">Googleで調べる</button><button type="submit" class="v2-btn" value="img">Google画像</button></div></form>' +
     '<div class="look-words" id="lookWords">' + lookWordsHTML(s) + '</div><div class="look-result" id="lookResult">' +
-    '<div class="v2-sub">読めない漢字は、キーボードの手書き入力で入れられます。紙の辞書で引くときも、この画面のままにすれば時間が分かれます。</div></div>' +
-    '<div class="reading-btns">' + (kind === 'lookup'
-      ? '<button type="button" class="v2-btn fill wide" data-r="end">調べものを終える</button><button type="button" class="v2-btn wide" data-r="away">一時停止</button>'
-      : '<button type="button" class="v2-btn fill wide" data-r="resume">' + (kind === 'memo' ? 'メモ' : '読書') + 'に戻る（再開）</button><button type="button" class="v2-btn wide" data-r="away">止めたまま離れる</button>') + '</div>';
+    '<div class="v2-sub">戻るのを忘れても大丈夫です。アプリを離れると調べものは自動で終わり、読書時間は全部残ります。</div></div>' +
+    '<div class="reading-btns">' + (only
+      ? '<button type="button" class="v2-btn fill wide" data-r="end">調べものを終える</button>'
+      : '<button type="button" class="v2-btn fill wide" data-r="resume">読書の画面に戻る</button>') + '</div>';
   if(ui.lookShown) showMeaning(ui.lookShown);
 }
 // ウィクショナリーの本文から、日本語の意味の部分だけを取り出す
@@ -590,79 +603,42 @@ async function wikiExtract(host, word, intro){
   } finally { clearTimeout(timer); }
 }
 const lookLink = (label, url) => '<a class="v2-btn small" href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
-// 調べた結果の欄（言葉の下に「意味」「画像」の切り替え）。待つ間に別の言葉やタブに移っていたら描かない
-function drawLook(word, tab, html){
+const googleURL = (q, img) => 'https://www.google.com/search?' + (img ? 'udm=2&' : '') + 'q=' + encodeURIComponent(q);
+// Google を開く。開いている間は調べものの続きとして数える（v6.js）
+function openGoogle(word, img){
+  ui.lookOut = Date.now();
+  window.open(googleURL(word, img), '_blank', 'noopener');
+}
+// 調べた結果の欄。待つ間に別の言葉に移っていたら描かない
+function drawLook(word, html){
   const el = $('lookResult');
-  if(!el || ui.lookShown !== word || (ui.lookTab || 'mean') !== tab) return;
-  const btn = (key, label) => '<button type="button" data-r="tab" data-t="' + key + '"' + (key === tab ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + label + '</button>';
-  el.innerHTML = '<b>' + esc(word) + '</b><div class="look-seg">' + btn('mean', '意味') + btn('img', '画像') + '</div>' + html;
-}
-// 画像：ウィキペディアの見出しの絵を先頭に、続けてウィキメディア（画像置き場）の検索結果
-async function wikiImages(word){
-  const get = async (host, params) => {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
-    try{
-      const res = await fetch('https://' + host + '/w/api.php?action=query&format=json&origin=*&' + params, { signal: ctl.signal });
-      if(!res.ok) throw new Error('HTTP ' + res.status);
-      return Object.values(((await res.json()).query || {}).pages || {});
-    } finally { clearTimeout(timer); }
-  };
-  const got = await Promise.allSettled([
-    get('ja.wikipedia.org', 'redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=500&titles=' + encodeURIComponent(word)),
-    get('commons.wikimedia.org', 'generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=' + encodeURIComponent(word + ' filetype:bitmap|drawing') + '&prop=imageinfo&iiprop=url&iiurlwidth=500')
-  ]);
-  if(got.every(g => g.status === 'rejected')) throw new Error('offline');
-  const list = [];
-  (got[0].value || []).forEach(p => { if(p.thumbnail) list.push({ name: p.pageimage || '', src: p.thumbnail.source, page: 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(p.title) }); });
-  (got[1].value || []).sort((a, b) => a.index - b.index).forEach(p => {
-    const info = (p.imageinfo || [])[0];
-    const name = String(p.title || '').replace(/^[^:]+:/, '').replace(/ /g, '_');
-    if(info && info.thumburl && !list.some(x => x.name === name)) list.push({ name, src: info.thumburl, page: info.descriptionurl });
-  });
-  return list.slice(0, 12);
-}
-async function showImages(word){
-  // Googleの画像は他のアプリの中に表示できないので、開くボタンを一番上に置く
-  const google = '<div class="look-links top">' + lookLink('Google 画像で見る', 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(word)) + '</div>';
-  drawLook(word, 'img', google + '<div class="v2-sub">画像を探しています…</div>');
-  let list;
-  try{ list = await wikiImages(word); }
-  catch(e){ drawLook(word, 'img', google + '<div class="v2-sub">画像を取り込めませんでした（通信を確かめてください）。</div>'); return; }
-  const pic = x => '<figure class="look-pic"><button type="button" data-r="zoom" aria-label="大きくする・戻す"><img src="' + esc(x.src) + '" alt="' + esc(word) + 'の画像" loading="lazy" referrerpolicy="no-referrer"></button><a href="' + esc(x.page) + '" target="_blank" rel="noopener">この画像の説明を見る</a></figure>';
-  drawLook(word, 'img', google + (list.length
-    ? '<div class="look-pics">' + list.map(pic).join('') + '</div><div class="v2-sub">ウィキメディアの画像です。押すと大きくなります。違う絵が混ざるときは Google 画像へ。</div>'
-    : '<div class="v2-sub">ここでは画像が見つかりませんでした。上のボタンで調べられます。</div>'));
+  if(el && ui.lookShown === word) el.innerHTML = '<b>' + esc(word) + '</b>' + html;
 }
 async function showMeaning(word){
   ui.lookShown = word;
-  if(ui.lookTab === 'img') return showImages(word);
   const q = encodeURIComponent(word);
-  const links = '<div class="look-links">' + lookLink('Google', 'https://www.google.com/search?q=' + q + '+%E6%84%8F%E5%91%B3') +
-    lookLink('コトバンク', 'https://kotobank.jp/search?q=' + q) + lookLink('Weblio', 'https://www.weblio.jp/content/' + q) + '</div>';
-  const draw = html => drawLook(word, 'mean', html + links);
+  const google = '<div class="look-links top">' + lookLink('Googleの結果', googleURL(word)) + lookLink('Google画像', googleURL(word, true)) + '</div>';
+  const links = '<div class="look-links">' + lookLink('コトバンク', 'https://kotobank.jp/search?q=' + q) + lookLink('Weblio', 'https://www.weblio.jp/content/' + q) + '</div>';
+  const draw = html => drawLook(word, google + html + links);
   draw('<div class="v2-sub">意味を調べています…</div>');
   const got = await Promise.allSettled([wikiExtract('ja.wiktionary.org', word), wikiExtract('ja.wikipedia.org', word, true)]);
   const dict = got[0].status === 'fulfilled' ? japanesePart(got[0].value) : '';
   const wiki = got[1].status === 'fulfilled' ? got[1].value.trim() : '';
   const card = (name, text) => text ? '<div class="look-card"><small>' + name + '</small>' + esc(text.length > 600 ? text.slice(0, 600) + '…' : text) + '</div>' : '';
   draw(card('ウィクショナリー（辞書）', dict) + card('ウィキペディア', wiki.length > 300 ? wiki.slice(0, 300) + '…' : wiki) ||
-    '<div class="v2-sub">' + (got.every(g => g.status === 'rejected') ? '意味を取り込めませんでした（通信を確かめてください）。言葉は記録しました。' : 'ここでは見つかりませんでした。下のボタンで調べられます。') + '</div>');
+    '<div class="v2-sub">辞書の短い説明はありません。上の「Googleの結果」で見られます。言葉は記録しました。</div>');
 }
 $('readingOverlay').addEventListener('submit', e => {
   e.preventDefault();
   const input = $('lookWord');
   const w = input ? oneLine(input.value).trim().slice(0, 60) : '';
   if(!w) return;
+  openGoogle(w, !!(e.submitter && e.submitter.value === 'img'));
   addWord(w);
   input.value = ''; input.blur();
-  ui.lookTab = 'mean';   // 新しい言葉はまず意味から
   showMeaning(w);
 });
-// 読み込めなかった画像は枠ごと消す
-$('readingOverlay').addEventListener('error', e => {
-  const fig = e.target.closest && e.target.closest('.look-pic');
-  if(fig) fig.remove();
-}, true);
+$('readingOverlay').addEventListener('click', e => { if(e.target.closest('#lookResult a')) ui.lookOut = Date.now(); });
 /* ---------- ちょい読み（元の本は止めて、別の本を短い1回として記録する） ---------- */
 function openAsideSheet(){
   const s = activeSession;
@@ -687,21 +663,23 @@ function startAside(bookId){
   beginTimer();
 }
 // 1回分を本の記録に入れる
-function recordSession(bookId, s, ms, startPage, endPage, total){
-  const end = Date.now();
-  const rec = { id: s.id, start: s.start, end, elapsed: ms, paused: Math.max(0, end - s.start - elapsedOf(s) - (s.lookupMs || 0)), startPage, endPage };
-  if(s.lookupMs) rec.lookupMs = s.lookupMs;
+function recordSession(bookId, s, ms, startPage, endPage, total, at){
+  const start = at || s.start;
+  const moved = start !== s.start;   // 日付・時刻を直して記録するとき
+  const rec = { id: s.id, start, end: moved ? start + ms : Date.now(), elapsed: ms, paused: moved ? 0 : Math.max(0, Date.now() - s.start - elapsedOf(s)), startPage, endPage };
+  if(s.lookupMs){ rec.lookupMs = Math.min(s.lookupMs, ms); rec.lookIn = true; }
   if((s.words || []).length) rec.words = s.words;
   if(s.parent) rec.aside = true;
   updateBook(bookId, plus => {
-    plus.sessions = (plus.sessions || []).concat(rec);
-    if(endPage) plus.currentPage = endPage;
+    plus.sessions = (plus.sessions || []).concat(rec).sort((a, c) => a.start - c.start);
+    if(endPage && !(moved && endPage < (plus.currentPage || 0))) plus.currentPage = endPage;
     if(total) plus.totalPages = total;
   });
 }
 function finishAside(){
   const s = activeSession;
   if(!s || !s.parent) return;
+  if(s.lookingAt) stopLookup();
   const ms = elapsedOf(s), b = bookById(s.bookId);
   // 開いてすぐ戻ったときは、記録を残さない
   const keep = !!b && (ms >= 5000 || !!s.lookupMs || (s.words || []).length > 0);
@@ -742,13 +720,10 @@ $('readingOverlay').addEventListener('click', e => {
     $('readingTime').textContent = clockText(elapsedOf(s));
   }
   else if(act === 'lookup') startLookup();
-  else if(act === 'resume') stopLookup(true);
-  else if(act === 'away') stopLookup(false);
+  else if(act === 'resume') stopLookup();
   else if(act === 'aside') openAsideSheet();
   else if(act === 'back') finishAside();
   else if(act === 'again'){ const x = (activeSession.words || [])[t.dataset.i]; if(x) showMeaning(x.w); }
-  else if(act === 'tab'){ ui.lookTab = t.dataset.t; showMeaning(ui.lookShown); }
-  else if(act === 'zoom') t.parentNode.classList.toggle('big');
   else if(act === 'unword'){
     activeSession.words = (activeSession.words || []).filter((x, i) => i !== Number(t.dataset.i));
     writeJSON(SESSION_KEY, activeSession);
@@ -797,8 +772,8 @@ function pageFieldsHTML(start, end){
 function openEndSheet(){
   const s = activeSession;
   const b = bookById(s.bookId);
+  if(s.lookingAt) stopLookup();   // 打ちかけの言葉も入れて、区間を締める
   if(kindOf(s) !== 'read'){
-    if(s.lookingAt) stopLookup(false);   // 打ちかけの言葉も入れて、時間を締める
     openWorkSheet(s.bookId, s.id, s);
     return;
   }
@@ -808,9 +783,10 @@ function openEndSheet(){
     (b ? '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' : '<label class="v2-label">本を選ぶ</label><select class="v2-input" id="endBook">' + bookOptions('') + '</select>') +
     (settings.showPages ? pageFieldsHTML(s.startPage, s.endPage) : '') +
     timeFieldsHTML('end', '読んだ時間' + (elapsed > 4 * 3600000 ? '　※長いので、止め忘れなら直してください' : ''), elapsed) +
-    (s.lookupMs || (s.words || []).length ? timeFieldsHTML('look', '調べもの時間（読んだ時間とは別）', s.lookupMs || 0) +
+    (s.lookupMs || (s.words || []).length ? timeFieldsHTML('look', 'うち調べもの時間（読んだ時間の中の分）', s.lookupMs || 0) +
       '<label class="v2-label">調べた言葉（「、」で区切る）</label><input class="v2-input" type="text" id="endWords" value="' + esc(wordsText(s.words)) + '">' : '') +
     '<label class="v2-label">全部で何ページ（任意）</label><input class="v2-input" id="endTotal" type="number" inputmode="numeric" value="' + esc(p.totalPages || '') + '">' +
+    whenFieldsHTML(s.start) +
     (b && b.status !== 'done' ? '<div class="set-line" style="margin-top:12px"><span>この本を読了にする</span><button type="button" class="v2-chip" id="endDone">読了にする</button></div>' : '') +
     '<button type="button" class="v2-btn fill" id="endSave" style="width:100%;margin-top:16px;padding:14px">記録する</button>' +
     '<button type="button" class="v2-btn quiet" id="endDiscard" style="width:100%;margin-top:10px">記録せずにやめる</button>');
@@ -849,7 +825,9 @@ function openEndSheet(){
       s.lookupMs = timeValue(el, 'look', s.lookupMs || 0);
       s.words = wordsFrom(q('#endWords').value, s.words, Date.now());
     }
-    recordSession(bookId, s, ms, startPage, endPage, total);
+    const at = whenValue(el, s.start);
+    if(dateOfMs(at) > todayStr()){ showToast('先の日付は選べません'); return; }
+    recordSession(bookId, s, ms, startPage, endPage, total, at);
     const looked = lookupSummary([s]);
     const title = oneLine(bookById(bookId).title);
     const n = sessionPages({ startPage, endPage });
@@ -865,23 +843,42 @@ function openEndSheet(){
     endSession(); refreshActive();
   });
 }
+// 日付と時刻の欄。過去の分を後から入れられる
+function whenFieldsHTML(ms){
+  return '<div class="two-col"><div><label class="v2-label">読んだ日</label><input class="v2-input" id="sesDate" type="date" value="' + dateOfMs(ms) + '" max="' + todayStr() + '"></div>' +
+    '<div><label class="v2-label">始めた時刻</label><input class="v2-input" id="sesTime" type="time" value="' + hmOf(ms) + '"></div></div>';
+}
+const hmOf = ms => new Date(ms).toTimeString().slice(0, 5);
+function whenValue(el, ms){
+  const day = el.querySelector('#sesDate').value || dateOfMs(ms), time = el.querySelector('#sesTime').value || hmOf(ms);
+  // 触っていなければ、秒まで元のまま
+  return day === dateOfMs(ms) && time === hmOf(ms) ? ms : new Date(day + 'T' + time + ':00').getTime();
+}
+// 直した回が「今のページ」を決めていたら、一緒に直す
+function followPage(plus, old, rec){
+  const others = (plus.sessions || []).filter(x => x.endPage && x.id !== (old || rec).id).map(x => x.endPage);
+  if(old && old.endPage && plus.currentPage === old.endPage) plus.currentPage = Math.max(0, (rec && rec.endPage) || 0, ...others) || old.startPage || null;
+  else if(rec && rec.endPage && rec.endPage > (plus.currentPage || 0)) plus.currentPage = rec.endPage;
+}
 // 記録した回をあとから直す・タイマーを使わなかった回を足す
-function openSessionSheet(bookId, sessionId){
+function openSessionSheet(bookId, sessionId, opts){
   const b = bookById(bookId);
   if(!b) return;
+  const o = opts || {};
   const old = (plusOf(b).sessions || []).find(x => x.id === sessionId) || null;
-  const date = old ? dateOfMs(old.start) : todayStr();
+  const at = old ? old.start : o.date && o.date !== todayStr() ? new Date(o.date + 'T12:00:00').getTime() : Date.now();
+  const oldMs = old ? readMs(old) : null;
   const el = openSheet(old ? '読書の記録を直す' : '読書の記録を足す',
     '<div style="font-weight:700;line-height:1.5">' + esc(oneLine(b.title)) + '</div>' +
-    pageFieldsHTML(old ? old.startPage : currentPageOf(b) || null, old ? old.endPage : null) +
-    timeFieldsHTML('end', '読んだ時間', old ? old.elapsed : null) +
-    timeFieldsHTML('look', '調べもの時間（任意）', old && old.lookupMs ? old.lookupMs : null) +
+    whenFieldsHTML(at) +
+    pageFieldsHTML(old ? old.startPage : pageAt(b, at), old ? old.endPage : null) +
+    timeFieldsHTML('end', '読んだ時間（分からなければ空のまま）', oldMs || null) +
+    timeFieldsHTML('look', 'うち調べもの時間（任意）', old && old.lookupMs ? old.lookupMs : null) +
     '<label class="v2-label">調べた言葉（任意・「、」で区切る）</label><input class="v2-input" type="text" id="endWords" value="' + esc(wordsText(old && old.words)) + '">' +
-    '<label class="v2-label">読んだ日</label><input class="v2-input" id="sesDate" type="date" value="' + date + '" max="' + todayStr() + '">' +
     '<button type="button" class="v2-btn fill" id="sesSave" style="width:100%;margin-top:16px;padding:14px">保存</button>' +
     (old ? '<button type="button" class="v2-btn quiet" id="sesDelete" style="width:100%;margin-top:10px;color:var(--danger)">この記録を削除する</button>' : ''));
   const q = sel => el.querySelector(sel);
-  const msOf = () => timeValue(el, 'end', old ? old.elapsed : null);
+  const msOf = () => timeValue(el, 'end', oldMs || null);
   el.oninput = () => {
     const start = pageNum(q('#endStart').value);
     q('#endPage').dataset.base = start || 0;
@@ -890,29 +887,31 @@ function openSessionSheet(bookId, sessionId){
   el.oninput();
   bindPageStep(el);
   bindReadCount(el, 'endRead', 'endPage', () => pageNum(q('#endStart').value) || 0);
+  const finish = () => { el.oninput = null; closeSheet(); refreshActive(); if(o.done) o.done(); };
   q('#sesSave').addEventListener('click', () => {
-    const ms = msOf(), day = q('#sesDate').value || date;
+    const ms = msOf(), start = whenValue(el, at);
     const startPage = pageNum(q('#endStart').value), endPage = pageNum(q('#endPage').value);
-    if(!ms){ showToast('読んだ時間を入れてください'); return; }
+    if(!ms && !sessionPages({ startPage, endPage })){ showToast('時間かページを入れてください'); return; }
     if(startPage != null && endPage != null && endPage < startPage){ showToast('ページの数字を確かめてください'); return; }
-    const start = old && day === date ? old.start : new Date(day + 'T' + (old ? new Date(old.start).toTimeString().slice(0, 8) : '12:00:00')).getTime();
+    if(dateOfMs(start) > todayStr()){ showToast('先の日付は選べません'); return; }
     const rec = Object.assign({ id: newId('s'), paused: 0, manual: true }, old, { start, end: start + ms, elapsed: ms, startPage, endPage });
-    rec.lookupMs = timeValue(el, 'look', old && old.lookupMs ? old.lookupMs : null);
+    rec.lookupMs = Math.min(ms, timeValue(el, 'look', old && old.lookupMs ? old.lookupMs : null));
+    rec.lookIn = true;
     rec.words = wordsFrom(q('#endWords').value, old && old.words, start);
-    if(!rec.lookupMs) delete rec.lookupMs;
+    if(!rec.lookupMs){ delete rec.lookupMs; delete rec.lookIn; }
     if(!rec.words.length) delete rec.words;
+    if(ms) delete rec.quick;
     updateBook(bookId, plus => {
+      followPage(plus, old, rec);
       plus.sessions = (plus.sessions || []).filter(x => x.id !== rec.id).concat(rec).sort((a, c) => a.start - c.start);
-      if(endPage && endPage > (plus.currentPage || 0)) plus.currentPage = endPage;
     });
-    el.oninput = null;
-    closeSheet(); refreshActive();
+    showToast('保存しました');
+    finish();
   });
   if(old) q('#sesDelete').addEventListener('click', () => {
-    if(!confirm('この読書時間の記録を削除しますか？')) return;
-    updateBook(bookId, plus => { plus.sessions = plus.sessions.filter(x => x.id !== old.id); });
-    el.oninput = null;
-    closeSheet(); refreshActive();
+    if(!confirm('この読書の記録を削除しますか？')) return;
+    updateBook(bookId, plus => { followPage(plus, old, null); plus.sessions = plus.sessions.filter(x => x.id !== old.id); });
+    finish();
   });
 }
 function renderMini(){
@@ -966,7 +965,7 @@ function totalsFor(range){
     count: done.length,
     pages: done.reduce((s, b) => s + (plusOf(b).totalPages || 0), 0),
     noPages: done.filter(b => !plusOf(b).totalPages).length,
-    time: allSessions().filter(s => inRange(s.date)).reduce((s, x) => s + x.elapsed, 0),
+    time: allSessions().filter(s => inRange(s.date)).reduce((s, x) => s + readMs(x), 0),
     memos: allMemos().filter(m => inRange(m.date)).length,
     money: done.reduce((s, b) => s + (plusOf(b).price || 0), 0)
   };
@@ -1254,8 +1253,8 @@ function renderHome(){
     '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-quote="' + esc(b.id) + '">引用</button></div>';
   const week = totalsFor(periodRange('week', 0));
   const todays = allSessions().filter(s => s.date === today);
-  const todayRead = speedOf(todays), todayTime = todays.reduce((a, s) => a + s.elapsed, 0);
-  const todayText = todayRead.pages ? todayRead.pages + '<small>ページ</small> ' + unitsHTML(todayRead.ms) : unitsHTML(todayTime);
+  const todayPages = todays.reduce((a, s) => a + sessionPages(s), 0), todayTime = todays.reduce((a, s) => a + readMs(s), 0);
+  const todayText = todayPages ? todayPages + '<small>ページ</small>' + (todayTime ? ' ' + unitsHTML(todayTime) : '') : unitsHTML(todayTime);
   const month = totalsFor(periodRange('month', 0));
   const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div></div>';
   el.innerHTML =
@@ -1514,6 +1513,7 @@ $('recBody').addEventListener('click', e => {
   if(e.target.closest('#recallAgainBtn')){ const keep = $('screenStats').scrollTop; renderRecord(); $('screenStats').scrollTop = keep; return; }
   const summary = e.target.closest('[data-money-box] > summary');
   if(summary){ ui.moneyOpen = !summary.parentElement.open; return; }
+  if(e.target.closest('[data-fix]')){ openFix(); return; }
   const t = e.target.closest('[data-cal],[data-day],[data-open],[data-open-book],[data-period],[data-step],[data-trend],[data-price],[data-bank-more],[data-author],[data-genre-major],[data-paid-price],[data-paid-zero],[data-sold-open],[data-money-more],[data-money-all]');
   if(!t) return;
   const d = t.dataset;
@@ -1539,44 +1539,44 @@ $('recBody').addEventListener('click', e => {
 function v2DetailTop(b){
   const p = plusOf(b);
   const sessions = (p.sessions || []).slice().reverse();
-  const time = sessions.reduce((s, x) => s + x.elapsed, 0);
+  const time = sessions.reduce((s, x) => s + readMs(x), 0);
   const line = (k, key, value, empty) => '<div class="d-line"><span>' + k + '</span><button type="button" class="val' + (value ? '' : ' unset') + '" data-d="' + key + '">' + (value || empty) + '</button></div>';
+  const fold = (title, note, body) => '<details class="d-fold" data-fold="' + title + '"' + (ui.folds && ui.folds[title] ? ' open' : '') + '><summary><span>' + title + '</span><small>' + note + '</small></summary>' + body + '</details>';
+  $('detailReadBtn').textContent = activeSession && activeSession.bookId === b.id ? '読書中を開く' : '読む';
   let html = '<div class="info-card d-stats">' + phaseDetailHTML(b) +
-    (b.status === 'done' && phaseOf(b) && phaseOf(b) !== 'complete' ? '<button type="button" class="v2-btn fill" data-memostart style="width:100%;margin-bottom:10px">読書メモを書く（時間も計ります）</button>' : '') +
-    '<div class="v2-row" style="margin-bottom:12px"><button type="button" class="v2-btn' + (b.status === 'done' && phaseOf(b) === 'wait' ? '' : ' fill') + '" data-d="read" style="flex:1">' + (activeSession && activeSession.bookId === b.id ? 'タイマーを開く' : 'タイマー') + '</button>' +
-    '<button type="button" class="v2-btn" data-d="quote" style="flex:1">＋ 引用</button><button type="button" class="v2-btn quiet" data-d="memo">メモ</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>' +
-    (b.status === 'done' && !(b.impressions || []).some(x => x && x.text) ? '<button type="button" class="v2-btn' + (phaseOf(b) === 'wait' ? '' : ' fill') + '" data-d="impress" style="width:100%;margin-bottom:12px">感想を書く</button>' : '');
+    '<div class="v2-row d-quick"><button type="button" class="v2-btn" data-d="quick">ページだけ記録</button><button type="button" class="v2-btn" data-d="fix">記録を直す</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>';
   if(settings.showPages){
     const cur = b.status === 'done' ? 0 : currentPageOf(b);
     html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');
   }
   const speed = speedOf(sessions);
-  if(settings.showTime && time && !(settings.showPages && speed.perPage)) html += '<div class="d-line"><span>測った時間</span><b>' + durationText(time) + '<span class="v2-sub">　ページ未記録</span></b></div>';
-  if(settings.showTime && settings.showPages && speed.perPage) html += '<div class="d-line"><span>測った記録</span><b>' + speed.pages + 'ページを' + durationText(speed.ms) + '</b></div>' +
+  let read = '';
+  if(settings.showTime && time && !(settings.showPages && speed.perPage)) read += '<div class="d-line"><span>読んだ時間</span><b>' + durationText(time) + '</b></div>';
+  if(settings.showTime && settings.showPages && speed.perPage) read += '<div class="d-line"><span>測った記録</span><b>' + speed.pages + 'ページを' + durationText(speed.ms) + '</b></div>' +
     '<div class="d-line"><span>1ページあたり</span><b>' + perPageText(speed.perPage) + '</b></div>' +
     '<div class="d-line"><span>1冊あたり</span><b>' + (p.totalPages ? '約' + roughText(speed.perPage * p.totalPages) + '<span class="v2-sub">　全' + p.totalPages + 'ページ分</span>' : '<span class="v2-sub">全ページ数を入れると出ます</span>') + '</b></div>';
   const looks = lookLogs(sessions, workOf(b));
   const looked = lookupSummary(looks);
   if(looked){
     const words = looks.reduce((out, s) => out.concat(s.words || []), []).sort((a, c) => c.at - a.at);
-    html += '<div class="d-line"><span>調べもの</span><b>' + looked + '</b></div>' +
+    read += '<div class="d-line"><span>うち調べもの</span><b>' + looked + '</b></div>' +
       (words.length ? '<details class="sessions"><summary>調べた言葉（' + words.length + '語）</summary><div class="look-tags">' + words.map(x => '<span>' + esc(x.w) + '</span>').join('') + '</div></details>' : '');
   }
-  html += line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する');
-  html += line('購入金額', 'paid', hasPaid(b) ? '<span class="num">' + yen(p.paid) + '</span>' : '', '分かれば入れる');
+  if(sessions.length) read += '<details class="sessions"><summary>読書の履歴（' + sessions.length + '回）</summary>' + sessions.map(s => {
+    const n = sessionPages(s), ms = readMs(s);
+    const pages = n ? 'p.' + s.startPage + '→' + s.endPage + (ms && settings.showTime ? '・1ページ ' + perPageText(ms / n) : '') : 'ページ未記録';
+    const l = lookupSummary([s]);
+    return '<div><span>' + esc(dateOfMs(s.start).replace(/-/g, '.')) + (settings.showTime && ms ? '・' + durationText(ms) : '') + (s.aside ? '・ちょい読み' : '') + (settings.showPages ? '<small' + (n ? '' : ' class="unset"') + '>' + pages + '</small>' : '') + (l ? '<small>うち調べもの ' + l + '</small>' : '') +
+      '</span><button type="button" class="v2-link" data-edit-session="' + esc(s.id) + '">直す</button></div>';
+  }).join('') + '</details>';
+  read += '<button type="button" class="v2-link" data-d="addSession">＋ 読書の記録を手で足す</button>' + workDetailHTML(b);
+  html += fold('読書の記録', sessions.length ? sessions.length + '回' + (settings.showTime && time ? '・' + durationText(time) : '') : 'まだありません', read);
   const sold = soldOf(b);
-  html += line('売却', 'sold', sold ? '手取り <span class="num">' + signedYen(sold.net) + '</span><span class="v2-sub sold-detail">販売' + num(sold.price) + '円−手数料' + num(sold.fee) + '円−送料' + num(sold.ship) + '円</span>' : '', '売れたら記録する');
-  if(settings.showTime){
-    if(sessions.length) html += '<details class="sessions"><summary>読書の履歴（' + sessions.length + '回）</summary>' + sessions.map(s => {
-      const n = sessionPages(s);
-      const pages = n ? 'p.' + s.startPage + '→' + s.endPage + '・1ページ ' + perPageText(s.elapsed / n) : 'ページ未記録';
-      const l = lookupSummary([s]);
-      return '<div><span>' + esc(dateOfMs(s.start).replace(/-/g, '.')) + '・' + durationText(s.elapsed) + (s.aside ? '・ちょい読み' : '') + (settings.showPages ? '<small' + (n ? '' : ' class="unset"') + '>' + pages + '</small>' : '') + (l ? '<small>調べもの ' + l + '</small>' : '') +
-        '</span><button type="button" class="v2-link" data-edit-session="' + esc(s.id) + '">直す</button></div>';
-    }).join('') + '</details>';
-    html += '<button type="button" class="v2-link" data-d="addSession">＋ 読書の記録を手で足す</button>';
-  }
-  html += workDetailHTML(b) + '</div>' + seriesDetailHTML(b);
+  html += fold('お金', p.price ? '定価 ' + yen(p.price) : '定価は未登録',
+    line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する') +
+    line('購入金額', 'paid', hasPaid(b) ? '<span class="num">' + yen(p.paid) + '</span>' : '', '分かれば入れる') +
+    line('売却', 'sold', sold ? '手取り <span class="num">' + signedYen(sold.net) + '</span><span class="v2-sub sold-detail">販売' + num(sold.price) + '円−手数料' + num(sold.fee) + '円−送料' + num(sold.ship) + '円</span>' : '', '売れたら記録する'));
+  html += '</div>' + seriesDetailHTML(b);
   const notes = (p.notes || []).slice().sort((a, c) => c.createdAt - a.createdAt);
   if(notes.length){
     html += '<div class="v2-sec" style="margin-top:4px"><h2>メモ ' + notes.length + '</h2></div><div id="detailNotes">' + notes.map(n =>
@@ -1603,11 +1603,9 @@ $('detailBody').addEventListener('click', e => {
   const t = e.target.closest('[data-d]');
   if(!t) return;
   const act = t.dataset.d;
-  if(act === 'read') activeSession ? openReading() : startSession(b.id);
-  else if(act === 'memo') openMemoSheet({ bookId: b.id });
+  if(act === 'quick') openQuickPages(b.id);
+  else if(act === 'fix') openFixBook(b.id);
   else if(act === 'addSession') openSessionSheet(b.id);
-  else if(act === 'quote') openQuoteSheet(b.id);
-  else if(act === 'impress') openDoneSheet(b.id);
   else if(act === 'done'){ markDone(b.id); refreshActive(); }
   else if(act === 'price') openPriceSheet(b.id);
   else if(act === 'paid') openPaidSheet(b.id);

@@ -1,0 +1,61 @@
+/* v6（2026-11-30）：記録を直す・ページだけ記録・本の画面の3つのボタン・ホームの部屋の絵 */
+
+/* 本の画面：下の「読む・メモ・編集」に入口をまとめる */
+#detailEditIconBtn{ visibility:hidden; }
+.detail-actionbar{ display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; }
+.detail-actionbar .save-btn{ margin:0; }
+.d-quick{ margin-bottom:12px; }
+.d-quick .v2-btn{ flex:1; padding-left:4px; padding-right:4px; }
+.d-fold{ border-top:1px solid var(--line); }
+.d-fold > summary{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:13px 0; font-size:13.5px; font-weight:700; cursor:pointer; list-style:none; }
+.d-fold > summary::-webkit-details-marker{ display:none; }
+.d-fold > summary small{ margin-left:auto; font-size:12px; font-weight:400; color:var(--ink-faint); text-align:right; }
+.d-fold > summary::after{ content:'›'; color:var(--ink-faint); font-size:18px; transition:transform .15s; }
+.d-fold[open] > summary::after{ transform:rotate(90deg); }
+.d-fold[open]{ padding-bottom:8px; }
+
+/* 日付を選ぶ */
+.day-pick{ display:flex; align-items:center; gap:8px; }
+.day-pick .v2-chip{ flex:0 0 auto; }
+.day-pick input{ flex:1; min-width:0; font-size:16px; }
+
+/* 記録を直す */
+.fix-row{ display:flex; align-items:center; gap:10px; width:100%; border:none; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; text-align:left; padding:11px 0; cursor:pointer; }
+.fix-row span{ flex:1; min-width:0; }
+.fix-row b{ display:block; font-size:13.5px; }
+.fix-row small{ display:block; font-size:12px; color:var(--ink-faint); line-height:1.5; }
+.fix-row em{ font-style:normal; font-size:13px; color:var(--accent-deep); white-space:nowrap; }
+.fix-add{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+.cal-fix{ width:100%; margin-top:14px; }
+.bulk-row{ border-bottom:1px solid var(--line); padding:10px 0; }
+.bulk-row.off .bulk-nums, .bulk-row.off input[type="date"]{ opacity:.35; pointer-events:none; }
+.bulk-top{ display:flex; align-items:center; gap:10px; }
+.bulk-top input{ flex:1; min-width:0; font-size:16px; }
+.bulk-nums{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:6px; }
+.bulk-nums span{ display:block; font-size:11px; color:var(--ink-faint); }
+.bulk-nums input{ width:100%; min-width:0; font-size:16px; }
+.bulk-save{ position:sticky; bottom:0; background:var(--bg); padding:10px 0 2px; }
+.bulk-save .v2-btn{ width:100%; padding:14px; }
+
+/* 調べもの：Google を主役に */
+.reading-overlay.looking .look-form{ flex-direction:column; }
+.reading-overlay.looking .look-form .v2-input{ flex:0 0 auto; width:100%; }
+.look-go{ display:grid; grid-template-columns:1.4fr 1fr; gap:8px; }
+.reading-overlay .look-go .v2-btn{ padding:12px 2px; }
+.google-go{ display:block; margin:10px 0 14px; padding:13px 12px; border-radius:var(--pill); background:var(--accent); color:var(--paper); font-size:14px; font-weight:700; text-align:center; text-decoration:none; line-height:1.5; overflow-wrap:anywhere; }
+
+/* 時間の内訳：読書時間の中の分は字下げして見せる */
+.time-line.sub{ padding-left:16px; color:var(--ink-faint); }
+
+/* 本棚の上の通帳はホーム・記録と重なるので出さない */
+#shelfBank{ display:none; }
+
+/* ホームの部屋の絵 */
+.room{ display:block; width:100%; max-width:460px; height:auto; margin:0 auto 6px; color:var(--ink); }
+.room .steam{ fill:none; stroke:var(--ink-faint); stroke-width:2; stroke-linecap:round; opacity:0; animation:room-steam 4.5s ease-in-out infinite; }
+.room .steam.s2{ animation-delay:2.1s; }
+.room .spin{ animation:room-spin 5s linear infinite; }
+@keyframes room-steam{ 0%{ transform:translateY(6px); opacity:0; } 40%{ opacity:.6; } 100%{ transform:translateY(-8px); opacity:0; } }
+@keyframes room-spin{ to{ transform:rotate(360deg); } }
+:root[data-theme="dark"] .room{ filter:brightness(.85); }
+@media (prefers-reduced-motion:reduce){ .room .steam{ animation:none; opacity:.5; } .room .spin{ animation:none; } }

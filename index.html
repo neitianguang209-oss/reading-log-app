@@ -1380,6 +1380,7 @@
 <link rel="stylesheet" href="v3.css">
 <link rel="stylesheet" href="v4.css">
 <link rel="stylesheet" href="v5.css">
+<link rel="stylesheet" href="v6.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -1608,7 +1609,9 @@
       </button>
     </div>
     <div class="detail-actionbar">
-      <button class="save-btn" id="detailEditBtn" type="button">編集する</button>
+      <button class="save-btn" id="detailReadBtn" type="button">読む</button>
+      <button class="save-btn secondary" id="detailMemoBtn" type="button">メモ</button>
+      <button class="save-btn secondary" id="detailEditBtn" type="button">編集</button>
     </div>
   </div>
 
@@ -2882,7 +2885,8 @@
   let goals = loadGoals();
   let sortOrder = loadSortOrder();
   let nextIdNum = computeNextId();
-  if(_bootMigration.changedBooks.length) saveBooks();
+  // saveBooks はこの下で用意する同期の仕組みも使うので、読み込みが終わってから保存する
+  if(_bootMigration.changedBooks.length) setTimeout(saveBooks, 0);
 
   /* 絞り込み。ステータスと分類は別々に保持し、重ねて効く。 */
   let statusFilter = null;   // null（指定なし）/ 'reading' / 'done'
@@ -3632,8 +3636,9 @@
         (rest > PHRASE_STEP ? 'ほか ' + rest + '件（' + PHRASE_STEP + '件ずつ表示）' : 'ほか ' + rest + '件を表示') + '</button>';
     }
     if(!local.length){
-      html += '<p class="phrase-empty">' + (bookCount > 0 ? '付箋やメモの中には見つかりませんでした。' :
-        '一致する本・フレーズは見つかりませんでした。<br>言葉を短くするか、覚えている別の部分で試してみてください。') + '</p>';
+      html += '<p class="phrase-empty">' + (bookCount > 0 ? '付箋やメモの中には、この言葉はありません。' :
+        '本棚と付箋には、この言葉はありません。') + '</p>' +
+        '<a class="google-go" href="https://www.google.com/search?q=' + encodeURIComponent(searchQuery.trim()) + '" target="_blank" rel="noopener">Googleで調べた結果を見る</a>';
     }
     html += buildAiFindHTML(ai, aiItems, local.length, aiOverlap);
     const sec = document.createElement('section');
@@ -8579,7 +8584,8 @@
     if(token !== lookupToken) return;
     if(!book && fallbackBook) book = fallbackBook;
     if(!book || !book.title){
-      setLookupNote('この本の情報が見つかりませんでした（ISBN ' + isbn + '）。タイトルで検索するか、手入力してください。');
+      setLookupNote('この本の情報は目録にありませんでした（ISBN ' + isbn + '）。タイトルで検索するか、手入力してください。');
+      document.getElementById('lookupNote').insertAdjacentHTML('beforeend', googleBookLink('ISBN ' + isbn));
       return;
     }
     applyLookedUpBook(book, token);
@@ -8625,7 +8631,7 @@
     if(token !== lookupToken || !lookupOverlay.classList.contains('show')) return;
     lookupResults = rankTitleResults(books, query);
     if(!lookupResults.length){
-      lookupList.innerHTML = '<div class="modal-empty">「' + escapeHTML(query) + '」に当てはまる本が見つかりませんでした。<br>言葉を短くするか、ISBNで探してみてください。</div>';
+      lookupList.innerHTML = '<div class="modal-empty">この言葉は、本の目録には無いようです。<br>Googleなら、うろ覚えでも探せます。</div>' + googleBookLink(query);
       return;
     }
     lookupList.innerHTML = lookupResults.map((b, i) =>
@@ -8634,7 +8640,11 @@
         '<div class="a">' + escapeHTML([(b.authors || []).join('、'), cleanPublisher(b.publisher)].filter(Boolean).join(' ／ ')) + '</div>' +
         '<div class="m">' + escapeHTML([b.series, b.year].filter(Boolean).join('・')) + '</div>' +
       '</div></div>'
-    ).join('');
+    ).join('') + googleBookLink(query);
+  }
+  // 目録で見つからない・違うときは、Googleの結果をそのまま見る
+  function googleBookLink(query){
+    return '<a class="google-go" href="https://www.google.com/search?q=' + encodeURIComponent(query + ' 本') + '" target="_blank" rel="noopener">Googleで「' + escapeHTML(query) + '」を調べる</a>';
   }
   lookupList.addEventListener('click', e => {
     const el = e.target.closest('.modal-item');
@@ -10099,6 +10109,7 @@
 <script src="v3.js"></script>
 <script src="v4.js"></script>
 <script src="v5.js"></script>
+<script src="v6.js"></script>
 
 </body>
 </html>
