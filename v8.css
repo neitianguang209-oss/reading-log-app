@@ -1,0 +1,78 @@
+/* v8（2026-12-03）：開始前の画面を一画面に・ページ欄の書き添え・上下巻・行目・調べもの・折りたたみ・売却候補・1年の推移 */
+
+/* 開始前：時計と大きな表紙を出さず、ボタンを上に */
+.reading-overlay.ready .reading-time{ display:none; }
+.reading-overlay.ready > .v2-cover{ width:64px; height:92px; margin-top:4px; }
+.reading-overlay.ready h2{ margin-top:6px; }
+.reading-overlay.ready .reading-btns{ margin-top:14px; padding-top:0; }
+.reading-overlay.ready .read-page{ margin-top:12px; }
+.direct-fold{ width:100%; max-width:420px; margin:14px auto 0; text-align:left; }
+.direct-fold > summary{ list-style:none; cursor:pointer; text-align:center; font-size:13px; font-weight:700; color:var(--accent-deep); padding:10px; border:1px dashed var(--line); border-radius:12px; }
+.direct-fold > summary::-webkit-details-marker{ display:none; }
+.direct-fold[open] > summary{ border-style:solid; border-bottom-left-radius:0; border-bottom-right-radius:0; }
+.direct-fold .direct-box{ margin:0; border-top:none; border-top-left-radius:0; border-top-right-radius:0; }
+.direct-pages{ display:flex; align-items:center; gap:6px; font-size:13px; margin:-2px 0 10px; }
+.direct-pages input{ width:110px; font-size:16px; }
+
+/* ページの欄の書き添え */
+.page-note{ display:inline-block; margin-left:6px; font-size:11px; font-weight:500; color:var(--ink-faint, #8a857e); }
+.read-page .page-note{ display:block; margin:2px 0 0; }
+.page-steps.end{ margin-top:6px; }
+.page-steps.end .v2-chip{ grid-column:1 / -1; font-weight:700; border-radius:10px; }
+
+/* 今読む本にする */
+.now-read{ width:100%; padding:13px; margin-bottom:10px; }
+
+/* 本の画面の「メモ」ボタンはやめる（編集で足りる） */
+#detailMemoBtn{ display:none !important; }
+
+/* 場所（何ページ・何行目） */
+.where-row{ display:flex; align-items:center; gap:8px; margin:10px 0 4px; flex-wrap:wrap; }
+.where-row > span{ font-size:12.5px; font-weight:700; margin-right:2px; }
+.where-row label{ display:flex; align-items:center; gap:4px; font-size:13px; }
+.where-row input{ width:84px; font-size:16px; }
+.where-hint{ margin-bottom:6px; }
+.note-where{ font-size:11.5px; color:var(--ink-faint, #8a857e); margin-bottom:2px; }
+
+/* 調べもの */
+.look-tabs{ margin:8px 0 6px; }
+.look-card.saved{ border-color:var(--accent); }
+.look-imgs{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:8px; }
+.look-imgs a{ display:block; color:inherit; text-decoration:none; font-size:10.5px; line-height:1.3; }
+.look-imgs img{ width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--line); display:block; margin-bottom:3px; }
+.look-imgs span{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.gloss{ margin-top:12px; text-align:left; }
+.gloss > summary{ cursor:pointer; font-weight:700; font-size:13px; padding:6px 0; }
+.gloss-list button{ display:block; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); background:none; color:inherit; font:inherit; padding:8px 2px; cursor:pointer; }
+.gloss-list b{ display:block; font-size:13.5px; }
+.gloss-list span{ font-size:12px; color:var(--ink-faint, #8a857e); }
+
+/* 編集画面の折りたたみ */
+.form-fold > summary > span{ margin-right:8px; }
+.form-fold .fold-now{ float:right; margin-top:2px; font-size:12px; font-weight:500; color:var(--ink-faint, #8a857e); text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:55%; }
+.form-fold[open] .fold-now{ display:none; }
+
+/* 売却候補 */
+.sell-row{ display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+.sell-row .v2-cover{ width:34px; height:48px; flex:none; cursor:pointer; }
+.sell-row .t{ flex:1; min-width:0; cursor:pointer; }
+.sell-row .t b{ display:block; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sell-row .r{ text-align:right; flex:none; }
+.sell-row .r b{ display:block; font-size:15px; }
+.sell-row .r small{ font-size:11px; color:var(--ink-faint, #8a857e); }
+
+/* 1年の推移 */
+.ychart .v2-nav{ margin-bottom:6px; }
+.yc{ margin-top:10px; }
+.yc-head{ display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px; }
+.yc-bars{ display:grid; grid-template-columns:repeat(12, 1fr); gap:3px; align-items:end; height:52px; border-bottom:1px solid var(--line); }
+.yc-bars i{ display:block; background:var(--c); border-radius:3px 3px 0 0; min-height:0; }
+.yc-bars i.future{ background:none; }
+.yc-months{ display:grid; grid-template-columns:repeat(12, 1fr); gap:3px; font-size:10px; color:var(--ink-faint, #8a857e); margin-top:3px; }
+
+/* 付箋なし */
+.book-state-mini.memo-none{ background:rgba(223,123,115,.92); color:#fff; }
+.look-others{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+.look-others > span{ font-size:12px; color:var(--ink-faint, #8a857e); }
+.look-others .v2-chip{ font-size:12px; padding:5px 10px; }
+.detail-actionbar{ grid-template-columns:1.4fr 1fr; }
