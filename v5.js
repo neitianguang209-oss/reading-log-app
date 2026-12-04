@@ -30,7 +30,7 @@ function ftDraw(){
 }
 function ftTick(){
   if(ft && !ft.start && formIsOpen() && currentStatus === 'done' &&
-     !(activeSession && activeSession.start && !activeSession.pausedAt)) ft.start = Date.now();
+     !(activeSession && activeSession.start && (!activeSession.pausedAt || kindOf(activeSession) === 'memo'))) ft.start = Date.now();
   ftDraw();
 }
 ftBar.addEventListener('click', e => {

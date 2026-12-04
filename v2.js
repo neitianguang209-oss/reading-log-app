@@ -304,9 +304,8 @@ function openQuickMenu(){
   const item = (q, d, label, sub) => '<button type="button" class="quick-action" data-q="' + q + '">' + icon(d) + '<span>' + label + '<small>' + sub + '</small></span></button>';
   const el = openSheet('なにをする？',
     item('read', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', activeSession ? 'タイマーの画面を開く' : '読む', activeSession && target ? esc(oneLine(target.title)) : 'タイマーで測る') +
-    item('pages', '<path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1ZM12 6v13"/>', 'ページだけ記録', 'きのうの分もすぐ入ります') +
+    item('pages', '<path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1ZM12 6v13"/>', '記録する', 'ページ・時間をあとから。直すのもここ') +
     item('memo', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 'メモを残す', '付箋・引用・思いつき') +
-    item('fix', '<path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/>', '記録を直す', '日付と本を選んで、あとから') +
     item('add', '<path d="M12 5v14M5 12h14"/>', '本を追加', 'バーコード・題名検索'));
   el.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', () => {
     closeSheet();
@@ -481,13 +480,13 @@ function renderReading(){
   const looked = lookupSummary([activeSession]);
   const btn = (act, label, off, fill) => '<button type="button" class="v2-btn' + (fill ? ' fill' : '') + '" data-r="' + act + '"' + (off ? ' disabled' : '') + '>' + label + '</button>';
   const memoDone = !!b && b.status === 'done';   // 読了した本は、メモを一番目立たせる
-  const state = lookOnly ? '調べもの・一時停止中' : memo ? MEMO_TIME + (paused ? '・一時停止中' : '') :
+  const state = lookOnly ? '調べもの・一時停止中' : memo ? '読書ノート' + (paused ? '・一時停止中' : '（メモの時間）') :
     aside ? 'ちょい読み' + (paused ? '・一時停止中' : '中…') : ready ? '開始前' : paused ? '一時停止中' : '読書中…';
   const kindBtn = (k, label, sub, fill) => '<button type="button" class="v2-btn' + (fill ? ' fill' : '') + '" data-r="kind" data-k="' + k + '">' + label + '<small>' + sub + '</small></button>';
   const buttons = ready
-    ? '<div class="v2-sub kind-hint">何の時間？ 押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '本を読む', !memoDone) + (memoDone ? kindBtn('memo', 'メモ', '感想・付箋', true) : '') + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
+    ? '<div class="v2-sub kind-hint">何の時間？ 押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '1周目', !memoDone) + kindBtn('memo', '読書ノート', '読み直し・引用', memoDone) + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
     : lookOnly ? btn('lookup', '再開', false, true) + btn('end', '終える')
-    : btn('start', '再開', !paused, paused) + btn('pause', '一時停止', paused) + btn('lookup', '調べる') + btn('quote', memo ? '付箋を記録' : '引用') +
+    : btn('start', '再開', !paused, paused) + btn('pause', '一時停止', paused) + btn('lookup', '調べる') + btn('quote', '引用') + (memo ? btn('impress', '感想へ') : '') +
       (memo ? '<button type="button" class="v2-btn' + (paused ? '' : ' fill') + ' wide" data-r="end">メモを終える</button>'
         : aside ? '<button type="button" class="v2-btn fill wide" data-r="back">記録して『' + esc(main ? oneLine(main.title) : '元の本') + '』に戻る</button>'
         : btn('aside', '別の本をちょい読み') + btn('end', '読書終了', false, !paused));
@@ -1544,7 +1543,7 @@ function v2DetailTop(b){
   const fold = (title, note, body) => '<details class="d-fold" data-fold="' + title + '"' + (ui.folds && ui.folds[title] ? ' open' : '') + '><summary><span>' + title + '</span><small>' + note + '</small></summary>' + body + '</details>';
   $('detailReadBtn').textContent = activeSession && activeSession.bookId === b.id ? '読書中を開く' : '読む';
   let html = '<div class="info-card d-stats">' + phaseDetailHTML(b) +
-    '<div class="v2-row d-quick"><button type="button" class="v2-btn" data-d="quick">ページだけ記録</button><button type="button" class="v2-btn" data-d="fix">記録を直す</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>';
+    '<div class="v2-row d-quick"><button type="button" class="v2-btn" data-d="quick">記録する</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>';
   if(settings.showPages){
     const cur = b.status === 'done' ? 0 : currentPageOf(b);
     html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');

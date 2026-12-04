@@ -201,7 +201,7 @@ function calendarHTML(){
   cells += '<div class="cal-cell"></div>'.repeat((7 - (first.getDay() + days) % 7) % 7);
   return '<div class="v2-nav"><button type="button" data-cal="-1" aria-label="前の月">‹</button><b>' + y + '年' + m + '月</b><button type="button" data-cal="1" aria-label="次の月"' + (ui.calMonth >= todayStr().slice(0, 7) ? ' disabled' : '') + '>›</button></div>' +
     '<div class="cal2">' + coverRules(used) + '<div class="cal-dow">' + ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div>' + d + '</div>').join('') + '</div><div class="cal-grid">' + cells + '</div></div>' +
-    '<button type="button" class="v2-btn cal-fix" data-fix>記録を直す・過去の分を足す</button>' +
+    '<button type="button" class="v2-btn cal-fix" data-fix>記録する（過去の分も）</button>' +
     '<div class="v2-sub" style="text-align:center;margin-top:6px">日付を押しても、その日の記録を直せます。</div>';
 }
 // 日を押すと、そこまでに読み終わった本の表紙を新しい順に並べる。表紙を押すと本の画面へ
@@ -210,7 +210,7 @@ function openCalDay(date){
   if(!list.length){ openFix(date); return; }
   const el = openSheet(mdText(date) + ' までに読んだ ' + list.length + '冊', '<div class="day-covers">' + list.map((b, i) =>
     '<button type="button" data-detail="' + esc(b.id) + '" style="animation-delay:' + Math.min(i, 11) * 60 + 'ms">' + coverHTML(b) +
-    '<span class="t">' + esc(oneLine(b.title)) + '</span><small>' + mdText(b.endDate) + ' 読了</small></button>').join('') + '</div><button type="button" class="v2-btn cal-fix" id="dayFix">この日の記録を直す</button>');
+    '<span class="t">' + esc(oneLine(b.title)) + '</span><small>' + mdText(b.endDate) + ' 読了</small></button>').join('') + '</div><button type="button" class="v2-btn cal-fix" id="dayFix">この日の記録</button>');
   el.querySelectorAll('[data-detail]').forEach(x => x.addEventListener('click', () => { closeSheet(); openDetail(x.dataset.detail); }));
   el.querySelector('#dayFix').addEventListener('click', () => openFix(date));
 }

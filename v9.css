@@ -1,0 +1,24 @@
+/* v9（2026-12-04）：「記録する」・読書ノート・タップで直す・開始前の表紙 */
+
+/* 開始前の表紙は少し大きく（それでもボタンはスクロールなしで押せる大きさ） */
+.reading-overlay.ready > .v2-cover{ width:96px; height:138px; }
+
+/* 記録する：下にその日の記録 */
+.rec-day{ margin-top:18px; padding-top:6px; border-top:1px solid var(--line); }
+.rec-day .fix-row{ width:100%; }
+
+/* 本の画面：タップで直せるところ */
+#detailBody [data-find-key]{ cursor:pointer; border-radius:10px; transition:background .15s; }
+@media (hover:hover){ #detailBody [data-find-key]:hover{ background:color-mix(in srgb, var(--accent) 7%, transparent); } }
+#detailBody [data-find-key]:active{ background:color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* 何の時間？ の3つは横に等しく並べる */
+.reading-overlay .kind-btns{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; width:100%; }
+.reading-overlay .kind-btns .v2-btn{ min-width:0; padding-left:4px; padding-right:4px; white-space:normal; }
+.reading-overlay .kind-btns .v2-btn small{ white-space:normal; }
+
+/* ページの欄：書き添えは見出しの下にそろえ、左右の入力欄の高さをそろえる */
+.v2-label .page-note{ display:block; margin:1px 0 0; }
+.two-col > div{ display:flex; flex-direction:column; min-width:0; }
+.two-col > div > .v2-input{ margin-top:auto; }
+#v2SheetBody > div:first-child{ overflow-wrap:anywhere; }
