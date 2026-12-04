@@ -1,11 +1,14 @@
 // Muse用の中継。合言葉は x-kb-key ヘッダー(コネクタが差し込めるのはヘッダーだけなので)。
-// 本体: {"fn":"kakeibo_api"|"shukatsu_api"|"jibun_api"|"reading_log", "action":"pull"…, "args":{…}}
+// 本体: {"fn":ALLOW のどれか, "action":…, "args":{…}}
 // kakeibo/shukatsu/jibun は同じ名前の RPC(関数側でも合言葉を jibun_access と照合する)を呼ぶだけ。
-// reading_log(2026-11-27 追加)は読書記録の表 reading_log_records(本1冊=1件)を
-//   この関数の中で「本ごと・項目ごと」に読み書きする。書き込みはアプリと同じ
-//   reading_log_apply を通り、直した項目だけが当たる。アプリは20秒以内に取り込む。
+// reading_log は読書記録の表 reading_log_records(本1冊=1件)を本ごと・項目ごとに読み書きする。
+//   書き込みはアプリと同じ reading_log_apply を通り、直した項目だけが当たる。
 // shikou_memo / hikigatari / asayomi は 2026-11-27 追加。同日夜、書き込みも広げた。
+// todo(list/complete)・shukatsu summary・submission は 2026-11-30 追加。
+// entame(エンタメ共通知識リスト・ハブアプリ)は 2026-12-01 追加。決まりは DB の関数 entame_muse 側(削除・優先度S/A・must_know は変えられない)。
+// health(ハブの健康タブ hub_health)と entame_poster(表紙の補完)は 2026-12-04 追加。どちらも空で消す・上書きで消すことはしない。
 // 許可する動作を絞ってある: 削除系は通さない。上書き前の中身はDBの履歴に残る。
+// 正本: reading-log-app/edge/muse-bridge.ts
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -20,7 +23,12 @@ const ALLOW: Record<string, string[]> = {
   shikou_memo: ['list', 'add', 'update'],
   hikigatari: ['list', 'get'],
   asayomi: ['day', 'state'],
-  todo: ['add'],
+  todo: ['list', 'add', 'complete'],
+  shukatsu: ['summary'],
+  submission: ['list', 'sent'],
+  entame: ['list', 'summary', 'watch', 'trending', 'trending_off', 'introduced', 'availability'],
+  health: ['list', 'set'],
+  entame_poster: ['missing', 'set'],
 };
 const H = { 'Content-Type': 'application/json; charset=utf-8' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: H });
@@ -86,7 +94,7 @@ function applySet(book: Any, set: Any, errors: string[]) {
       done.push('plus.' + k);
       continue;
     }
-    if (!TOP_FIELDS.includes(k)) { errors.push(`${k0}: この項目は書き換えられません(引用・感想・メモは不可)`); continue; }
+    if (!TOP_FIELDS.includes(k)) { errors.push(`${k0}: この項目は書き換えられません(引用・感想は add_memo / add_impression で足せます)`); continue; }
     if (k === 'cover') {
       if (typeof v !== 'string' || !/^https:\/\/\S+$/.test(v)) { errors.push('cover: https:// で始まる画像のURLで'); continue; }
       book.cover = v; done.push('cover'); continue;
@@ -177,7 +185,7 @@ async function readingLog(action: string, args: Any) {
   return { results, note: 'アプリを開いていれば20秒ほどで、閉じていれば次に開いたときに取り込まれます' };
 }
 
-/* ---------- 読むだけの3つ(思考メモ・ひきがたり・あさよみ) ---------- */
+/* ---------- 読み出し(思考メモ・ひきがたり・あさよみ) ---------- */
 const lim = (v: unknown, d: number, max: number) => Math.min(max, Math.max(1, Number(v) || d));
 async function pick(q: Any) { const { data, error } = await q; if (error) throw new Error(error.message); return data || []; }
 
@@ -308,9 +316,74 @@ async function shukatsuEntry(action: string, args: Any) {
   return await call('shukatsu_report', { p: noEmpty(args) });
 }
 
-async function todoAdd(args: Any) {
-  if (!str(args.title)) throw new Error('title が必要です');
-  return await call('asayomi_todo_add', { p_title: str(args.title), p_notes: str(args.notes) || null });
+// Google ToDo(2026-11-30 広げた)。読むのは写し、書くのは gtasks_queue。決まりはDBの関数側
+async function todo(action: string, args: Any) {
+  if (action === 'list') {
+    const status = ['open', 'done', 'all'].includes(args.status) ? args.status : 'open';
+    return await call('gtasks_todo_list', { p_list: str(args.list_name) || str(args.list) || null, p_status: status, p_limit: lim(args.limit, 100, 300) });
+  }
+  if (action === 'complete') return await call('gtasks_todo_complete', { p_id: str(args.id), p_title: str(args.title), p_source: 'Muse' });
+  return await call('gtasks_todo_add', { p: noEmpty(args), p_source: 'Muse' });
+}
+
+// ハブの健康(1日1行)。set は送った欄だけ入れる。空は無視(消さない)。手で入れた値はそのまま上書きできる
+const HEALTH_NUM: Record<string, [number, number]> = { steps: [0, 200000], sleep_min: [0, 1440], weight: [20, 300], workout_min: [0, 600] };
+async function health(action: string, args: Any) {
+  if (action === 'list') {
+    const from = isDate(args.from) ? args.from : new Date(Date.now() + 9 * 3600e3 - 60 * 864e5).toISOString().slice(0, 10);
+    const to = isDate(args.to) ? args.to : todayJST();
+    return { days: await pick(db.from('hub_health').select('*').gte('day', from).lte('day', to).order('day', { ascending: false })) };
+  }
+  const items = Array.isArray(args.days) ? args.days.slice(0, 400) : [];
+  if (!items.length) throw new Error('days が空です。[{"day":"2026-12-04","weight":72.0,"steps":8000,"sleep_min":420,"workout":"腹筋","workout_min":15}] の形で');
+  const results: Any[] = [];
+  for (const it of items) {
+    if (!isDate(it?.day)) { results.push({ ok: false, error: 'day は YYYY-MM-DD' }); continue; }
+    const row: Any = {}, errors: string[] = [];
+    for (const [k, [lo, hi]] of Object.entries(HEALTH_NUM)) {
+      if (isEmpty(it[k])) continue;
+      const n = Number(it[k]);
+      if (!Number.isFinite(n) || n < lo || n > hi) { errors.push(`${k}: ${lo}〜${hi} の数で`); continue; }
+      row[k] = k === 'weight' ? Math.round(n * 10) / 10 : Math.round(n);
+    }
+    if (str(it.workout)) row.workout = str(it.workout).slice(0, 200);
+    if (!Object.keys(row).length) { results.push({ ok: false, day: it.day, error: '入れる値がありません', errors }); continue; }
+    const { error } = await db.from('hub_health').upsert({ day: it.day, ...row, source: 'muse', updated_at: new Date().toISOString() }, { onConflict: 'day' });
+    if (error) { results.push({ ok: false, day: it.day, error: error.message }); continue; }
+    results.push({ ok: true, day: it.day, set: Object.keys(row), errors });
+  }
+  return { results };
+}
+
+// 表紙(poster_url)の補完。表紙がまだ無い作品だけに入れる(あるものは force:true のときだけ差し替え)
+async function entamePoster(action: string, args: Any) {
+  if (action === 'missing') {
+    const rows = await pick(db.from('entame_works').select('id,title,category,release_year,status').is('poster_url', null).eq('hidden', false).order('title').limit(500));
+    return { count: rows.length, works: rows };
+  }
+  const items = Array.isArray(args.items) ? args.items.slice(0, 100) : [];
+  if (!items.length) throw new Error('items が空です。[{"work_id":"…","poster_url":"https://…"}] か title で');
+  const results: Any[] = [];
+  for (const it of items) {
+    const url = str(it?.poster_url);
+    if (!/^https:\/\/\S+$/.test(url)) { results.push({ ok: false, title: it?.title, error: 'poster_url は https:// で始まる画像のURL' }); continue; }
+    let q = db.from('entame_works').select('id,title,poster_url');
+    q = it.work_id ? q.eq('id', String(it.work_id)) : q.eq('title', str(it.title));
+    const rows = await pick(q.limit(2));
+    if (rows.length !== 1) { results.push({ ok: false, title: it.title, error: rows.length ? '同じ題の作品が複数あります。work_id で' : '作品が見つかりません' }); continue; }
+    const w = rows[0];
+    if (w.poster_url && it.force !== true) { results.push({ ok: false, title: w.title, error: 'もう表紙があります(差し替えるなら force:true)' }); continue; }
+    const { error } = await db.from('entame_works').update({ poster_url: url }).eq('id', w.id);
+    results.push(error ? { ok: false, title: w.title, error: error.message } : { ok: true, title: w.title });
+  }
+  return { results };
+}
+
+async function submission(action: string, args: Any) {
+  if (action === 'list') return { submissions: await call('shukatsu_submissions', { p_all: args.all === true }) };
+  const id = Number(args.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('id(list の id)が必要です');
+  return await call('shukatsu_submission_sent', { p_id: id, p_company: str(args.company), p_note: str(args.note) || null });
 }
 
 Deno.serve(async (req) => {
@@ -332,7 +405,12 @@ Deno.serve(async (req) => {
     hikigatari: () => hikigatari(action, args),
     asayomi: () => asayomi(action, args),
     shukatsu_entry: () => shukatsuEntry(action, args),
-    todo: () => todoAdd(args),
+    todo: () => todo(action, args),
+    shukatsu: () => call('shukatsu_summary', { p_days: lim(args.days, 21, 90) }),
+    submission: () => submission(action, args),
+    entame: () => call('entame_muse', { p_action: action, p_args: args }),
+    health: () => health(action, args),
+    entame_poster: () => entamePoster(action, args),
   };
   if (local[fn]) {
     if (!(await keyOk(key))) return json({ error: 'bad key' }, 401);
