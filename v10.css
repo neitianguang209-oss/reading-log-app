@@ -1,0 +1,7 @@
+/* v10（2026-12-06）：調べものの辞書の結果 */
+.look-card.best{ box-shadow:var(--shadow), inset 3px 0 0 var(--accent); }
+.look-best{ display:inline-block; margin-right:6px; padding:1px 7px; border-radius:999px; background:var(--accent); color:#fff; font-size:10.5px; font-weight:700; }
+.look-card small .look-src{ margin-left:6px; color:var(--accent-deep); font-size:11px; }
+.look-more{ margin:4px 0 8px; }
+.look-more > summary{ cursor:pointer; font-size:13px; font-weight:700; color:var(--accent-deep); padding:8px 2px; }
+.look-more[open] > summary{ margin-bottom:6px; }
