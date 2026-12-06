@@ -1,0 +1,9 @@
+/* v11（2026-12-06）：開始画面・ページ入力 */
+.direct-pg{ margin:4px 0 10px; }
+.direct-pg .v2-label{ margin-top:8px; }
+.direct-pg .speed-preview{ margin-top:6px; }
+.kind-btns.kind-carry{ display:flex !important; flex-direction:column; gap:10px; }
+.reading-overlay .kind-btns.kind-carry .v2-btn.kind-main{ width:100%; padding:16px 8px; font-size:16px; }
+.kind-others{ display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch; }
+.kind-others > span{ grid-column:1 / -1; font-size:12px; color:var(--ink-faint); }
+.reading-overlay .kind-btns.kind-carry .kind-others .v2-btn{ padding:9px 4px; }

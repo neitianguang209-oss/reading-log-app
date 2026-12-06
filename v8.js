@@ -26,12 +26,24 @@ renderReading = function(){
   // 秒の欄
   const minLabel = box.querySelector('#directMin') && box.querySelector('#directMin').closest('label');
   if(minLabel) minLabel.insertAdjacentHTML('afterend', '<label><input class="v2-input" id="directSec" type="number" inputmode="numeric" min="0" max="59" placeholder="秒" value="' + esc(ui.directSec || '') + '" aria-label="読んだ秒数">秒</label>');
+  // ページ：前回までのページ（開始）と今のページ（終了）を並べ、差（今回読んだ量）を出す。＋ボタンつき
   const pages = box.querySelector('#directPages');
   if(pages){
-    pages.placeholder = '読んだ量';
-    const row = pages.closest('.direct-row');
-    const pl = pages.closest('label');
-    if(row && pl){ row.after(pl); pl.classList.add('direct-pages'); pl.lastChild.textContent = 'ページ読んだ（任意）'; }
+    const row = pages.closest('.direct-row'), pl = pages.closest('label');
+    if(pl) pl.remove();
+    const bk = bookById(s.bookId);
+    const day = ui.directDay || todayStr();
+    const at = day === todayStr() ? Date.now() : new Date(day + 'T12:00:00').getTime();
+    const from = ui.directFrom != null ? ui.directFrom : (bk ? pageAt(bk, at) || '' : '');
+    const to = ui.directTo != null ? ui.directTo : '';
+    const pg = document.createElement('div');
+    pg.className = 'direct-pg';
+    pg.innerHTML = '<div class="two-col"><div><label class="v2-label" for="directFrom">前回までのページ<small class="page-note">開始位置</small></label><input class="v2-input" id="directFrom" type="number" inputmode="numeric" min="0" placeholder="—" value="' + esc(from) + '"></div>' +
+      '<div><label class="v2-label" for="directTo">今のページ<small class="page-note">終了位置</small></label><input class="v2-input" id="directTo" type="number" inputmode="numeric" min="0" placeholder="—" data-base="' + esc(from || 0) + '" value="' + esc(to) + '"></div></div>' +
+      pageStepHTMLV7('directTo') + '<div class="v2-sub speed-preview" id="directDiff"></div>';
+    row.after(pg);
+    bindPageStep(pg);
+    showDirectDiff();
   }
   const save = box.querySelector('#directSave');
   if(save) save.textContent = 'この時間を記録する';
@@ -45,7 +57,21 @@ renderReading = function(){
   btns.after(fold);
   fold.appendChild(box);
 };
-$('readingOverlay').addEventListener('input', e => { if(e.target.id === 'directSec') ui.directSec = e.target.value; });
+function showDirectDiff(){
+  const f = $('directFrom'), t = $('directTo'), d = $('directDiff');
+  if(!f || !t || !d) return;
+  const a = parseInt(f.value, 10), b = parseInt(t.value, 10);
+  t.dataset.base = f.value || 0;
+  d.textContent = !(b >= 0) || isNaN(b) ? '今のページを入れると、今回読んだページ数が出ます'
+    : isNaN(a) ? 'p.' + b + 'まで（開始ページが空です）'
+    : b < a ? '今のページが、前回までのページより前になっています'
+    : 'p.' + a + ' → p.' + b + '　＝　' + (b - a) + 'ページ読んだ';
+}
+$('readingOverlay').addEventListener('input', e => {
+  if(e.target.id === 'directSec') ui.directSec = e.target.value;
+  else if(e.target.id === 'directFrom'){ ui.directFrom = e.target.value; showDirectDiff(); }
+  else if(e.target.id === 'directTo'){ ui.directTo = e.target.value; showDirectDiff(); }
+});
 // 保存は秒も足して（v7 の保存より先に受け取る）
 $('readingOverlay').addEventListener('click', e => {
   if(!e.target.closest('#directSave')) return;
@@ -57,15 +83,19 @@ $('readingOverlay').addEventListener('click', e => {
   if(!(ms > 0)){ showToast('分か秒を入れてください'); $('directMin').focus(); return; }
   const day = ui.directDay || todayStr();
   const start = day === todayStr() ? Math.max(new Date(day + 'T00:00:00').getTime(), Date.now() - ms) : new Date(day + 'T12:00:00').getTime();
-  const n = parseInt(ui.directPages, 10) > 0 ? parseInt(ui.directPages, 10) : 0;
-  const from = n ? (pageAt(b, start) || 0) : null;
-  const rec = { id: newId('s'), start, end: start + ms, elapsed: ms, paused: 0, startPage: from, endPage: n ? from + n : null, manual: true };
+  const toP = parseInt(ui.directTo, 10) || 0;
+  const fromP = ui.directFrom != null && ui.directFrom !== '' ? parseInt(ui.directFrom, 10) || 0 : (pageAt(b, start) || 0);
+  if(toP && toP < fromP){ showToast('今のページが、前回までのページより前です'); $('directTo').focus(); return; }
+  const n = toP > fromP ? toP - fromP : 0;
+  const from = n ? fromP : null;
+  const rec = { id: newId('s'), start, end: start + ms, elapsed: ms, paused: 0, startPage: from, endPage: n ? toP : null, manual: true };
   updateBook(b.id, (plus, book) => {
     if(n) followPage(plus, null, rec);
     plus.sessions = (plus.sessions || []).concat(rec).sort((a, c) => a.start - c.start);
     if(book.status === 'tsundoku' || book.status === 'stay'){ book.status = 'reading'; if(!book.startDate) book.startDate = day; }
   });
   ui.directMin = ui.directSec = ui.directPages = ui.directDay = '';
+  ui.directFrom = ui.directTo = null;
   ui.directOpen = false;
   endSession(); refreshActive();
   showToast(mdText(day) + '　『' + oneLine(b.title) + '』' + durationText(ms) + 'を記録しました');
