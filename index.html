@@ -1397,6 +1397,7 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
+  <script src="aikotoba.js" data-app="読書記録" data-off="reading-log-key-off"></script>
 </head>
 <body>
 
@@ -7208,6 +7209,14 @@
   }
   function clearAuthError(){ document.getElementById('authError').classList.remove('show'); }
   function showPassScreen(msg){
+    // 合言葉は全アプリ共通の入力画面(aikotoba.js)で入れる。「あとで」ならこの端末だけで使う
+    if(window.Aikotoba){
+      window.Aikotoba.ask({ app: '読書記録', wrong: !!msg }).then(k => {
+        if(k){ lsWrite(PASS_OFF_KEY, null); currentUser = { connected: true }; goHome(); syncNow(); }
+        else { lsWrite(PASS_OFF_KEY, '1'); currentUser = null; goHome(); }
+      });
+      return;
+    }
     document.getElementById('authPassInput').value = '';
     clearAuthError();
     showScreen('Auth');
