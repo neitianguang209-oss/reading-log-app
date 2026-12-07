@@ -1,4 +1,4 @@
-/* 読書記録アプリのオフライン対応。
+﻿/* 読書記録アプリのオフライン対応。
    ねらいは「機内モード・地下鉄でもアプリが開いて、読んだ記録を書けること」。
    書いた内容は端末(localStorage)に保存され、オンラインに戻るとアプリ側が
    自動でクラウドへ送る(index.html の「端末間同期」syncNow)。
@@ -7,7 +7,7 @@
    控えを使う(network-first)。以前PWAで「古い版がキャッシュに残り続けて
    更新が届かない」事故があったため、本体は必ず新しい方を優先する。
    アイコンなど変わらないものは控えを先に使う(cache-first)。 */
-const CACHE_NAME = 'reading-log-v39';
+const CACHE_NAME = 'reading-log-v40';
 const FONT_CACHE = 'reading-log-fonts';   // 書体は版を上げても消さない
 const APP_SHELL = [
   './',

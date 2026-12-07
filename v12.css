@@ -20,3 +20,5 @@
 .v12-hide{ display:none !important; }
 
 
+.v12-sync{ margin-bottom:8px; }
+.v12-sync #loggedInAs{ margin:0 0 10px !important; }

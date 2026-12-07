@@ -486,10 +486,10 @@ function renderReading(){
   const buttons = ready
     ? '<div class="v2-sub kind-hint">何の時間？ 押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '1周目', !memoDone) + kindBtn('memo', '読書ノート', '読み直し・引用', memoDone) + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
     : lookOnly ? btn('lookup', '再開', false, true) + btn('end', '終える')
-    : btn('start', '再開', !paused, paused) + btn('pause', '一時停止', paused) + btn('lookup', '調べる') + btn('quote', '引用') + (memo ? btn('impress', '感想へ') : '') +
+    : (paused ? btn('start', '再開', false, true) : btn('pause', '一時停止')) + btn('lookup', '調べる') + btn('quote', '引用') + (memo ? btn('impress', '感想へ') : '') +
       (memo ? '<button type="button" class="v2-btn' + (paused ? '' : ' fill') + ' wide" data-r="end">メモを終える</button>'
         : aside ? '<button type="button" class="v2-btn fill wide" data-r="back">記録して『' + esc(main ? oneLine(main.title) : '元の本') + '』に戻る</button>'
-        : btn('aside', '別の本をちょい読み') + btn('end', '読書終了', false, !paused));
+        : btn('aside', '別の本をちょい読み') + btn('end', '読書終了', false, !paused).replace('v2-btn', 'v2-btn wide'));
   el.innerHTML = '<button type="button" class="v2-btn quiet small close" data-r="close">' + (ready ? 'やめる' : '閉じる（計測は続きます）') + '</button>' +
     (ready || lookOnly || !settings.frog ? coverHTML(b) : mascotButtonHTML(activeSession)) + '<div class="state">' + state + '</div>' +
     '<h2>' + esc(b ? oneLine(b.title) : '本が見つかりません') + '</h2><div class="v2-sub">' + esc(b ? b.author : '') + '</div>' +
