@@ -1,0 +1,66 @@
+/* v13（2026-12-07）：調べものを「すぐ分かる」形に */
+/* 上の部分を小さく：タイマーは小さな文字、入力欄と「調べる」は1行 */
+.reading-overlay.looking .look-time{ font-size:15px; font-weight:700; margin:2px 0 10px; color:var(--ink-faint); }
+.reading-overlay.looking .look-form{ flex-direction:row; align-items:stretch; }
+.reading-overlay.looking .look-form .v2-input{ flex:1 1 auto; width:auto; min-width:0; }
+.reading-overlay.looking .look-go{ display:block; }
+.reading-overlay.looking .look-go .v2-btn{ height:100%; padding:0 18px; white-space:nowrap; }
+
+.look-card[data-text]{ white-space:normal; }
+.lk-text{ white-space:pre-wrap; }
+.lk-text ruby rt{ font-size:9px; color:var(--ink-faint); }
+
+/* 答えのカード */
+.lk-ans{ padding:14px 15px 12px; box-shadow:var(--shadow), inset 3px 0 0 var(--accent); }
+.lk-top{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
+.lk-word{ display:flex; flex-direction:column; min-width:0; }
+.lk-yomi{ font-size:13px; color:var(--accent-deep); font-weight:700; letter-spacing:.06em; line-height:1.3; }
+.lk-word b{ font-size:26px; line-height:1.25; font-weight:800; overflow-wrap:anywhere; }
+.lk-say{ flex:0 0 auto; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--accent-deep); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.lk-say svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.lk-meta{ font-size:11.5px; color:var(--ink-faint); margin-top:3px; }
+.lk-short{ margin:10px 0 8px; padding:9px 11px; border-radius:10px; background:var(--accent-soft, rgba(102,186,132,.12)); font-size:15px; font-weight:700; line-height:1.6; }
+.lk-short span{ display:block; font-size:10.5px; font-weight:700; color:var(--accent-deep); margin-bottom:1px; }
+.lk-body{ font-size:13.5px; line-height:1.85; }
+.lk-body.clamp{ display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden; }
+.lk-open{ border:none; background:none; color:var(--accent-deep); font:inherit; font-size:12.5px; font-weight:700; padding:4px 0; cursor:pointer; }
+.lk-syn{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
+.lk-syn > span{ font-size:11.5px; color:var(--ink-faint); margin-right:2px; }
+.lk-syn .v2-chip{ font-size:12px; padding:5px 10px; }
+.lk-from{ font-size:11px; color:var(--ink-faint); margin-top:10px; }
+.lk-from .look-src{ margin-left:4px; color:var(--accent-deep); }
+
+/* 待つ間 */
+.lk-loading{ display:flex; align-items:center; gap:5px; padding:14px 4px; color:var(--ink-faint); font-size:13px; }
+.lk-loading i{ width:7px; height:7px; border-radius:50%; background:var(--accent); animation:lkdot 1s infinite ease-in-out; }
+.lk-loading i:nth-child(2){ animation-delay:.15s; } .lk-loading i:nth-child(3){ animation-delay:.3s; }
+.lk-loading span{ margin-left:6px; }
+@keyframes lkdot{ 0%,80%,100%{ opacity:.25; transform:scale(.8); } 40%{ opacity:1; transform:scale(1); } }
+.lk-wait{ margin:2px 0 8px; }
+.lk-again{ display:block; margin:2px 0 8px; }
+
+/* 下のリンク */
+.lk-ext{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0 4px; }
+.lk-ext > span{ width:100%; font-size:11.5px; color:var(--ink-faint); }
+.lk-ext a{ text-decoration:none; }
+
+/* 見つからないとき */
+.lk-none{ font-size:14px; line-height:1.7; margin:4px 0 8px; }
+.lk-near-h, .lk-recent-h{ font-size:12px; font-weight:700; color:var(--ink-faint); margin:12px 0 6px; }
+.lk-near, .lk-recent{ display:block; width:100%; text-align:left; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; border-radius:var(--radius); padding:9px 12px; margin-bottom:6px; cursor:pointer; }
+.lk-near b, .lk-recent b{ font-size:14.5px; }
+.lk-recent small{ margin-left:6px; font-size:11.5px; color:var(--accent-deep); }
+.lk-near span, .lk-recent span{ display:block; font-size:12px; color:var(--ink-faint); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lk-google{ display:block; text-align:center; text-decoration:none; margin-top:12px; }
+.lk-hint{ margin-bottom:4px; }
+#lookResult details.gloss > summary{ cursor:pointer; font-size:13px; font-weight:700; color:var(--accent-deep); padding:8px 2px; }
+
+/* 本の画面の調べた言葉 */
+.lk-words{ display:block !important; }
+.lk-dw{ border-bottom:1px solid var(--line); padding:7px 2px; font-size:13.5px; }
+.lk-dw summary{ cursor:pointer; list-style:none; }
+.lk-dw summary::-webkit-details-marker{ display:none; }
+.lk-dw small{ margin-left:6px; font-size:11.5px; color:var(--accent-deep); }
+.lk-dw summary span{ display:block; font-size:12px; color:var(--ink-faint); margin-top:1px; }
+.lk-dw-text{ font-size:13px; line-height:1.75; padding:6px 0 2px; white-space:pre-wrap; }
+.lk-dw-text small{ display:block; margin:4px 0 0; color:var(--ink-faint); }
