@@ -159,7 +159,7 @@ function renderShelfBank(){
     '<span><small>今月の読了 ' + month.count + '冊で</small><b class="num">+' + num(month.money) + '<i>円</i></b></span>' +
     '<span><small>読書資産</small><b class="num">' + num(balanceNow()) + '<i>円</i></b></span><em>通帳 ›</em></button>';
 }
-$('shelfBank').addEventListener('click', e => { if(e.target.closest('button')) openRecord('bank'); });
+$('shelfBank').addEventListener('click', e => { if(e.target.closest('button')) openStats('bank'); });
 
 /* ---------- カレンダー：その月に読み終わった本が積み上がる ---------- */
 function addDays(str, n){

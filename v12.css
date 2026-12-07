@@ -1,0 +1,22 @@
+/* v12：使いやすさの見直し（2026-12-07） */
+
+/* ---------- 下のタブ：真ん中に＋（画面の上に何も重ならない） ---------- */
+.v2-fab, .v2-fab.show{ display:none !important; }
+.tab-bar-btn.tab-add{ color:var(--accent); }
+.tab-add-dot{
+  width:46px; height:46px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--accent); color:#fff;
+  box-shadow:0 3px 10px rgba(0,0,0,.18);
+  margin-top:-2px;
+}
+.tab-bar-btn.tab-add svg{ width:24px; height:24px; stroke:#fff; stroke-width:2.4; fill:none; }
+.tab-bar-btn.tab-add:active .tab-add-dot{ transform:scale(.94); }
+
+/* 読書中の小さな帯が出ている間は、画面の最後が帯に隠れないよう余白を足す */
+.phone.has-mini .app-screen.active{ padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
+
+/* ---------- 付箋の画面：本はチップで選ぶ（同じ選択欄は隠す） ---------- */
+.v12-hide{ display:none !important; }
+
+

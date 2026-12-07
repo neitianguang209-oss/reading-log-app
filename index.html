@@ -1386,6 +1386,7 @@
 <link rel="stylesheet" href="v9.css">
 <link rel="stylesheet" href="v10.css">
 <link rel="stylesheet" href="v11.css">
+<link rel="stylesheet" href="v12.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -1556,8 +1557,11 @@
     <button class="tab-bar-btn" data-tab="List" type="button" title="本棚">
       <svg viewBox="0 0 24 24" class="filled"><path d="M4 5.5C4 4.67 4.67 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z"/><path d="M20 5.5C20 4.67 19.33 4 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5v-13Z"/></svg><span>本棚</span>
     </button>
-    <button class="tab-bar-btn" data-tab="Stats" type="button" title="記録">
-      <svg viewBox="0 0 24 24" class="filled"><rect x="3.2" y="10" width="4" height="10" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16.8" y="13" width="4" height="7" rx="1"/></svg><span>記録</span>
+    <button class="tab-bar-btn tab-add" data-tab="Add" type="button" aria-label="読む・記録する・メモ・本を追加">
+      <span class="tab-add-dot"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+    </button>
+    <button class="tab-bar-btn" data-tab="Stats" type="button" title="ふりかえり">
+      <svg viewBox="0 0 24 24" class="filled"><rect x="3.2" y="10" width="4" height="10" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16.8" y="13" width="4" height="7" rx="1"/></svg><span>ふりかえり</span>
     </button>
   </div>
   <button class="fab v2-fab" id="v2Fab" type="button" aria-label="追加・記録する">＋</button>
@@ -1892,7 +1896,7 @@
         </details>
       </div>
 
-      <p class="badge-note">書いた内容は自動で保存されます（タイトルを入れた時点から）。<br>入力した記録はこのブラウザ内（localStorage）に保存されます。<br>この端末・このブラウザでのみ参照でき、データ消去で失われます。</p>
+      <p class="badge-note">書いた内容は自動で保存されます（タイトルを入れた時点から）。合言葉でつないでいれば、ほかの端末にもそろいます。</p>
     </div>
 
     <div class="save-bar">
@@ -2946,7 +2950,7 @@
     pendingLaunchAction = null;
     history.replaceState(null, '', location.pathname);   // 次に開いたときに繰り返さない
     if(action === 'new') setTimeout(openFormNew, 0);
-    if(action === 'stats') setTimeout(() => openRecord(), 0);
+    if(action === 'stats') setTimeout(() => openStats(), 0);
     if(action === 'read') setTimeout(() => activeSession ? openReading() : openStartSheet(), 0);
     if(action === 'memo') setTimeout(() => openMemoSheet({}), 0);
   }
@@ -5191,7 +5195,7 @@
   let detailReturn = 'List';   // 詳細を開く前にいた画面（戻るボタンの行き先）
   function backFromDetail(){
     if(detailReturn === 'Home') goHome();
-    else if(detailReturn === 'Stats') openRecord();
+    else if(detailReturn === 'Stats') openStats();
     else goToList();
   }
   function openDetail(id){
@@ -6606,7 +6610,8 @@
     const btn = e.target.closest('.tab-bar-btn');
     if(!btn) return;
     const tab = btn.dataset.tab;
-    if(tab === 'Stats') openRecord();
+    if(tab === 'Add'){ openQuickMenu(); return; }
+    if(tab === 'Stats') openStats('summary');
     else if(tab === 'Settings') openDataMenu();
     else if(tab === 'Home'){ resetShelfFilters(); goHome(); }
     else {
@@ -6746,7 +6751,7 @@
     el.textContent = 'この端末の保存：文章 ' + (textKB >= 1024 ? (textKB / 1024).toFixed(1) + 'MB' : textKB + 'KB') +
       '・表紙 ' + coverCount + '冊' + (where ? '（' + where + '）' : '');
   }
-  function openDataMenu(){ openRecord('settings'); }
+  function openDataMenu(){ openStats('settings'); }
   function closeDataMenu(){ /* 設定は画面になったので閉じるものは無い */ }
 
   function exportBooks(){
@@ -10120,6 +10125,7 @@
 <script src="v9.js"></script>
 <script src="v10.js"></script>
 <script src="v11.js"></script>
+<script src="v12.js"></script>
 
 </body>
 </html>

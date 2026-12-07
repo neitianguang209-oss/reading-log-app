@@ -36,7 +36,7 @@ if(settings.look !== 2){   // 明るい色に作り替えたので、一度だ�
 }
 let activeSession = readJSON(SESSION_KEY, null);
 const ui = {
-  tab: 'calendar', calMonth: todayStr().slice(0, 7),
+  tab: 'summary', calMonth: todayStr().slice(0, 7),
   period: 'month', periodOffset: 0, trend: 'count',
   memoFilter: 'all', memoQuery: '', memoShow: 40, bankShow: 40, readingOpen: false
 };
@@ -1282,10 +1282,10 @@ $('homeBody').addEventListener('click', e => {
   else if(t.dataset.quote) openQuoteSheet(t.dataset.quote);
   else if(t.dataset.impress) openDoneSheet(t.dataset.impress);
   else if(t.dataset.open) openDetail(t.dataset.open);
-  else openRecord(t.dataset.goto);
+  else openStats(t.dataset.goto);
 });
 function goHome(){ renderHome(); showScreen('Home'); }
-function openRecord(tab){ if(tab) ui.tab = tab; renderStats(); showScreen('Stats'); }
+function openStats(tab){ if(tab) ui.tab = tab; renderStats(); showScreen('Stats'); }
 
 /* ---------- 記録 ---------- */
 function renderRecord(){
