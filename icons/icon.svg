@@ -1,20 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- 読書記録: くすんだ深緑の地に、しおり紐つきの開いた本をひとつ -->
+  <!-- reading-log-app: 手描き線画(生成りの地に、ゆらいだ墨の線) -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93ad97"/><stop offset="1" stop-color="#55745e"/></linearGradient>
-    <linearGradient id="pl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#eadcc3"/></linearGradient>
-    <linearGradient id="pr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#eadcc3"/></linearGradient>
-    <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="22"/><feOffset dy="22"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="wob" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="3"/>
+      <feDisplacementMap in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wob2" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="2" seed="11"/>
+      <feDisplacementMap in="SourceGraphic" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
   </defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <g filter="url(#sh)">
-    <path d="M512 400 Q400 340 250 360 L250 730 Q400 712 512 762 Q624 712 774 730 L774 360 Q624 340 512 400 Z" fill="#8a4f43"/>
-    <path d="M512 378 Q410 318 272 336 L272 702 Q410 686 512 736 Z" fill="url(#pl)"/>
-    <path d="M512 378 Q614 318 752 336 L752 702 Q614 686 512 736 Z" fill="url(#pr)"/>
+  <rect width="1024" height="1024" fill="#faf7f1"/>
+  <g stroke-linecap="round" stroke-linejoin="round" transform="translate(512 512) scale(.86) translate(-512 -512)">
+    <g filter="url(#wob)"><g>
+      <g fill="#faf7f1" stroke="#7b706a" stroke-width="26"><path d="M512 410 Q400 350 240 370 L240 740 Q400 722 512 772 Q624 722 784 740 L784 370 Q624 350 512 410 Z"/></g>
+      <g fill="#faf7f1" stroke="#7b706a" stroke-width="26"><path d="M512 380 Q410 316 266 334 L266 704 Q410 688 512 740 Z"/></g>
+      <g fill="#faf7f1" stroke="#7b706a" stroke-width="26"><path d="M512 380 Q614 316 758 334 L758 704 Q614 688 512 740 Z"/></g>
+      <g fill="none" stroke="#7b706a" stroke-width="20"><path d="M320 440 Q400 430 460 456 M320 520 Q400 510 460 536 M320 600 Q400 590 460 616"/></g>
+      <g fill="none" stroke="#7b706a" stroke-width="20"><path d="M564 456 Q624 430 704 440 M564 536 Q624 510 704 520"/></g>
+    </g></g>
+    <g filter="url(#wob2)" opacity=".35" style="mix-blend-mode:multiply"><g>
+      <g fill="#faf7f1" stroke="#7b706a" stroke-width="26"><path d="M512 410 Q400 350 240 370 L240 740 Q400 722 512 772 Q624 722 784 740 L784 370 Q624 350 512 410 Z"/></g>
+      <g fill="#faf7f1" stroke="#7b706a" stroke-width="26"><path d="M512 380 Q410 316 266 334 L266 704 Q410 688 512 740 Z"/></g>
+      <g fill="#faf7f1" stroke="#7b706a" stroke-width="26"><path d="M512 380 Q614 316 758 334 L758 704 Q614 688 512 740 Z"/></g>
+      <g fill="none" stroke="#7b706a" stroke-width="20"><path d="M320 440 Q400 430 460 456 M320 520 Q400 510 460 536 M320 600 Q400 590 460 616"/></g>
+      <g fill="none" stroke="#7b706a" stroke-width="20"><path d="M564 456 Q624 430 704 440 M564 536 Q624 510 704 520"/></g>
+    </g></g>
   </g>
-  <g stroke="#cfc3ad" stroke-width="16" stroke-linecap="round" fill="none">
-    <path d="M320 430 Q400 420 466 448"/><path d="M320 500 Q400 490 466 518"/><path d="M320 570 Q400 560 466 588"/>
-    <path d="M558 448 Q624 420 704 430"/><path d="M558 518 Q624 490 704 500"/>
-  </g>
-  <path d="M612 718 V836 L640 812 L668 836 V706 Z" fill="#c4574a"/>
 </svg>

@@ -11,12 +11,15 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } });
 
-type Entry = { src: 'weblio' | 'kotobank'; dict: string; head: string; text: string; url: string };
+type Entry = { src: 'weblio' | 'kotobank'; dict: string; head: string; text: string; url: string; yomi?: string };
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', raquo: '»', laquo: '«', hellip: '…', mdash: '—', ndash: '–' };
 function plain(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '')
+    // ふりがな（<ruby>嘲弄<rt>ちょうろう</rt></ruby>）は「嘲弄《ちょうろう》」の形で残す。アプリ側でふりがなに戻す
+    .replace(/<rp>[^<]*<\/rp>/gi, '')
+    .replace(/<ruby>\s*(?:<rb>)?([\s\S]*?)(?:<\/rb>)?\s*<rt>([\s\S]*?)<\/rt>\s*<\/ruby>/gi, (_, b, r) => b.replace(/<[^>]+>/g, '') + '《' + r.replace(/<[^>]+>/g, '') + '》')
     .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/div>|<\/dd>|<\/h\d>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
@@ -61,8 +64,10 @@ async function weblio(word: string): Promise<{ entries: Entry[]; ok: boolean }> 
     heads.forEach((h, i) => {
       const from = (h.index ?? 0) + h[0].length;
       const to = i + 1 < heads.length ? heads[i + 1].index ?? body.length : body.length;
-      const text = plain(body.slice(from, to)).replace(/^読み方：\S+\n?/, '');
-      if (text.length >= 4) out.push({ src: 'weblio', dict, head: plain(h[1]), text: cut(text), url: r.url });
+      const raw = plain(body.slice(from, to));
+      const yomi = (/^読み方：(\S+)/.exec(raw) || [])[1];
+      const text = raw.replace(/^読み方：\S+\n?/, '');
+      if (text.length >= 4) out.push({ src: 'weblio', dict, head: plain(h[1]), text: cut(text), url: r.url, ...(yomi ? { yomi } : {}) });
     });
   }
   return { entries: out, ok: true };
@@ -73,6 +78,8 @@ async function kotobankOnce(word: string): Promise<Entry[] | null> {
   const r = await get('https://kotobank.jp/word/' + encodeURIComponent(word));
   if (!r.html) return r.status === 404 ? [] : null;
   const out: Entry[] = [];
+  // ページの題「揶揄(ヤユ)とは？」の読み
+  const kana = (/<title>[^<(（]*[(（]([ァ-ヶー・]+)[)）]とは/.exec(r.html) || [])[1];
   const arts = r.html.split(/<article [^>]*class="dictype cf /).slice(1);
   for (const a of arts) {
     const art = a.split(/<\/article>/)[0];
@@ -81,7 +88,7 @@ async function kotobankOnce(word: string): Promise<Entry[] | null> {
     const blocks = [...art.matchAll(/<h3>([\s\S]*?)<\/h3>[\s\S]*?<section class="description">([\s\S]*?)<\/section>/g)];
     for (const b of blocks) {
       const text = plain(b[2]).replace(/\n?更新日:.*$/s, '');
-      if (text.length >= 4) out.push({ src: 'kotobank', dict, head: plain(b[1]), text: cut(text), url: r.url });
+      if (text.length >= 4) out.push({ src: 'kotobank', dict, head: plain(b[1]), text: cut(text), url: r.url, ...(kana ? { yomi: kana } : {}) });
     }
     if (out.length >= 14) break;
   }
@@ -113,5 +120,5 @@ Deno.serve(async (req: Request) => {
   const seen = new Set(k.entries.map(e => e.dict + '|' + e.text.slice(0, 20)));
   const kdicts = new Set(k.entries.map(e => e.dict));
   const entries = k.entries.concat(w.entries.filter(e => !kdicts.has(e.dict) && !seen.has(e.dict + '|' + e.text.slice(0, 20))));
-  return json({ word, entries, reached: { weblio: w.ok, kotobank: k.ok } });
+  return json({ word, entries, fmt: 2, reached: { weblio: w.ok, kotobank: k.ok } });
 });
