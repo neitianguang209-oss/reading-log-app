@@ -1,24 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- 読書記録アイコンの元絵(2026-11-27 本人の指定の絵): 生成りの地に、ポンチョを着て本を読むかえる。
-       黒いふちは付けず、四角いっぱいに塗る(角はスマホが丸める)。PNG は icons/render-icons.ps1 で作る -->
-  <rect width="1024" height="1024" fill="#F5F1E4"/>
-  <g transform="translate(512 520) scale(2.2) translate(-306 -337)">
-    <circle cx="238" cy="208" r="44" fill="#8CC48A"/>
-    <circle cx="374" cy="208" r="44" fill="#8CC48A"/>
-    <ellipse cx="306" cy="285" rx="130" ry="89" fill="#8CC48A"/>
-    <circle cx="238" cy="210" r="21" fill="#fff"/>
-    <circle cx="374" cy="210" r="21" fill="#fff"/>
-    <circle cx="238" cy="212" r="12" fill="#1F3522"/>
-    <circle cx="374" cy="212" r="12" fill="#1F3522"/>
-    <circle cx="214" cy="300" r="17" fill="#D9A592"/>
-    <circle cx="398" cy="300" r="17" fill="#D9A592"/>
-    <path d="M267 300q39 33 78 0" fill="none" stroke="#1F3522" stroke-width="9" stroke-linecap="round"/>
-    <path fill="#D2944A" d="M236 360l70-14 70 14 94 130q-164 46-328 0z"/>
-    <path d="M236 361q70 38 140 0" fill="none" stroke="#B0732F" stroke-width="11" stroke-linecap="round"/>
-    <path d="M189 443l17 3M423 443l-17 3" stroke="#F6F1E4" stroke-width="11"/>
-    <path d="M237 423l69 17 69-17v68l-69 18-69-18z" fill="#FAF7EC" stroke="#1F3522" stroke-width="9" stroke-linejoin="round"/>
-    <path d="M306 440v66" stroke="#1F3522" stroke-width="9"/>
-    <ellipse cx="234" cy="460" rx="23" ry="19" fill="#8CC48A"/>
-    <ellipse cx="378" cy="460" rx="23" ry="19" fill="#8CC48A"/>
+  <!-- 読書記録: くすんだ深緑の地に、しおり紐つきの開いた本をひとつ -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93ad97"/><stop offset="1" stop-color="#55745e"/></linearGradient>
+    <linearGradient id="pl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#eadcc3"/></linearGradient>
+    <linearGradient id="pr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#eadcc3"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="22"/><feOffset dy="22"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g filter="url(#sh)">
+    <path d="M512 400 Q400 340 250 360 L250 730 Q400 712 512 762 Q624 712 774 730 L774 360 Q624 340 512 400 Z" fill="#8a4f43"/>
+    <path d="M512 378 Q410 318 272 336 L272 702 Q410 686 512 736 Z" fill="url(#pl)"/>
+    <path d="M512 378 Q614 318 752 336 L752 702 Q614 686 512 736 Z" fill="url(#pr)"/>
   </g>
+  <g stroke="#cfc3ad" stroke-width="16" stroke-linecap="round" fill="none">
+    <path d="M320 430 Q400 420 466 448"/><path d="M320 500 Q400 490 466 518"/><path d="M320 570 Q400 560 466 588"/>
+    <path d="M558 448 Q624 420 704 430"/><path d="M558 518 Q624 490 704 500"/>
+  </g>
+  <path d="M612 718 V836 L640 812 L668 836 V706 Z" fill="#c4574a"/>
 </svg>

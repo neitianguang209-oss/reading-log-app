@@ -1,8 +1,7 @@
 ﻿# 読書記録 アイコン生成(Node/Python 不要)
 # 使い方: powershell -ExecutionPolicy Bypass -File icons/render-icons.ps1
 # 元絵は icons/icon.svg。Edge(ヘッドレス)で 1024px に描き、.NET System.Drawing で各サイズに縮小する。
-# ・どれもベージュ一色の四角(角は端末が丸める。先に丸めると外側が別の色に見える)
-# アイコンを変えたら index.html / manifest.json / sw.js の ?v= と sw.js の CACHE_NAME を上げる
+# ・icon-192 / icon-512 / favicon-32 は角丸  ・icon-180(iPhone)と maskable は四角(角は端末が丸める)
 Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -14,7 +13,7 @@ $edge = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $edge) { throw 'Edge か Chrome が見つかりません' }
 
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('rl-icon-' + [guid]::NewGuid().ToString('N'))
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('reading-log-app-icon-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $big = Join-Path $tmp 'icon-1024.png'
 $url = ([System.Uri]$svg).AbsoluteUri
@@ -26,7 +25,7 @@ if (-not (Test-Path $big)) { throw "描けませんでした (exit $($p.ExitCode
 
 $src = [System.Drawing.Image]::FromFile($big)
 
-function Save-Icon([int]$size, [string]$name, [bool]$rounded, [double]$scale = 1) {
+function Save-Icon([int]$size, [string]$name, [bool]$rounded) {
   $bmp = New-Object System.Drawing.Bitmap($size, $size)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
@@ -54,23 +53,19 @@ function Save-Icon([int]$size, [string]$name, [bool]$rounded, [double]$scale = 1
     $brush.Dispose()
     $scaled.Dispose()
   } else {
-    # maskable は Android で丸く切られるので、まわりを地の色にして絵を小さめに置く
-    $g.Clear($src.GetPixel(2, 2))
-    $w = [int]($size * $scale)
-    $o = [int](($size - $w) / 2)
-    $g.DrawImage($src, $o, $o, $w, $w)
+    $g.DrawImage($src, 0, 0, $size, $size)
   }
   $bmp.Save((Join-Path $root $name), [System.Drawing.Imaging.ImageFormat]::Png)
   $g.Dispose()
   $bmp.Dispose()
 }
 
-Save-Icon 512 'icon-512.png' $false
-Save-Icon 192 'icon-192.png' $false
-Save-Icon 512 'icon-maskable-512.png' $false 0.82
+Save-Icon 512 'icon-512.png' $true
+Save-Icon 192 'icon-192.png' $true
+Save-Icon 512 'icon-maskable-512.png' $false
 Save-Icon 180 'apple-touch-icon.png' $false
-Save-Icon 32 'favicon-32.png' $false
-Save-Icon 16 'favicon-16.png' $false
+Save-Icon 32 'favicon-32.png' $true
+Save-Icon 16 'favicon-16.png' $true
 
 $src.Dispose()
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
