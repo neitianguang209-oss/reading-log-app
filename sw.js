@@ -7,7 +7,7 @@
    控えを使う(network-first)。以前PWAで「古い版がキャッシュに残り続けて
    更新が届かない」事故があったため、本体は必ず新しい方を優先する。
    アイコンなど変わらないものは控えを先に使う(cache-first)。 */
-const CACHE_NAME = 'reading-log-v40';
+const CACHE_NAME = 'reading-log-v41';
 const FONT_CACHE = 'reading-log-fonts';   // 書体は版を上げても消さない
 const APP_SHELL = [
   './',
@@ -36,10 +36,10 @@ const APP_SHELL = [
   './v12.css',
   './v12.js',
   './kanji-yomi.js',   // フレーズ検索の漢字の読み(変わらないので控えを使う)
-  './icons/icon-192.png?v=5',
-  './icons/icon-512.png?v=5',
-  './icons/apple-touch-icon.png?v=5',
-  './icons/favicon-32.png?v=5',
+  './icons/icon-192.png?v=6',
+  './icons/icon-512.png?v=6',
+  './icons/apple-touch-icon.png?v=6',
+  './icons/favicon-32.png?v=6',
 ].map(p => new URL(p, self.registration.scope).toString());
 
 const INDEX_URL = new URL('./index.html', self.registration.scope).toString();
