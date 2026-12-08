@@ -22,3 +22,5 @@
 
 .v12-sync{ margin-bottom:8px; }
 .v12-sync #loggedInAs{ margin:0 0 10px !important; }
+.sync-info{font-size:13px;opacity:.75;margin:4px 0 8px}
+.v12-sync [hidden]{display:none}

@@ -130,7 +130,9 @@ if(typeof openSheet === 'function'){
   const box = document.createElement('div');
   box.className = 'v12-sync';
   box.innerHTML = '<div class="v2-sec"><h2>同期</h2></div>';
-  box.appendChild(who); box.appendChild(btn);
+  box.appendChild(who);
+  ['lastSyncInfo', 'syncNowBtn'].forEach(id => { const el = document.getElementById(id); if(el) box.appendChild(el); });
+  box.appendChild(btn);
   page.insertBefore(box, page.firstChild);
 })();
 

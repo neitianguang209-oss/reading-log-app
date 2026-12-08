@@ -1534,6 +1534,8 @@
         <button class="menu-action-btn" id="preV2Btn" type="button" style="margin-top:10px;">更新前（2026年11月）の控えを書き出す</button>
         <hr class="divider" style="margin:16px 0;">
         <p class="field-note" id="loggedInAs" style="margin:0 0 14px;"></p>
+        <div class="sync-info" id="lastSyncInfo" hidden></div>
+        <button class="menu-action-btn" id="syncNowBtn" type="button" hidden>今すぐ同期</button>
         <button class="menu-action-btn" id="logoutBtn" type="button">合言葉でつなぐ</button>
     </div>
     <div class="stats-body" id="recAnalysis" hidden>
@@ -6742,6 +6744,7 @@
     logoutBtn.style.color = currentUser ? 'var(--danger)' : 'var(--ink)';
     loggedInEl.textContent = currentUser ? '合言葉でつながっています（他の端末と自動でそろいます）' : '同期していません（この端末内のみに保存されています）';
     logoutBtn.textContent = currentUser ? 'この端末の同期を止める' : '合言葉でつなぐ';
+    refreshSyncInfo();
   }
   // 端末内の保存の様子（容量の心配が無いことを確かめられるように）
   function refreshStorageInfo(){
@@ -6941,6 +6944,9 @@
        → 別の端末や Muse が直したほかの項目は消えない
      ・上書き前の版はクラウドの履歴に残る。削除も印を付けるだけで中身は残る
      ・開いている間は20秒ごとに、前回より後に変わった本だけを受け取る
+     ・クラウドの表を直接書き換えても番号(rev)が進むように、表の側で番号を振る
+     ・編集中も受け取る。開いている本だけは後回しにして、番号を手前で止めて次にまた受け取る
+     ・1日1回と「今すぐ同期」では、番号に頼らず全部の本を受け取り直す
   ========================================================= */
   const SB_URL = 'https://gzayrjlhruhvklsidraw.supabase.co';
   const SB_KEY = 'sb_publishable_-sNQxpwsU7JxhPF9S2vn5A_-CCTqQZL';
@@ -6950,6 +6956,7 @@
   const OLD_PENDING_KEY = 'reading-log-pending-cloud';   // 前の仕組みで送り残していた本
   const SYNC_EVERY_MS = 20000;
   const SYNC_CHUNK = 20;
+  const FULL_PULL_EVERY_MS = 24 * 60 * 60 * 1000;
 
   const lsRead = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const lsWrite = (k, v) => { try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; }catch(e){ return false; } };
@@ -7050,15 +7057,19 @@
     nextIdNum = Math.max(nextIdNum, computeNextId()) + 100 + Math.floor(Math.random() * 400);
     const newId = uid();
     b.id = newId;
+    if(editingBookId === oldId) editingBookId = newId;
+    if(currentDetailId === oldId) currentDetailId = newId;
     books.forEach(x => { if(x.connection && x.connection.id === oldId) x.connection.id = newId; });
     delete cs().base[oldId];
   }
 
-  // クラウドから届いた本を端末に入れる。入れ替えた冊数を返す
+  // クラウドから届いた本を端末に入れる。入れ替えた冊数と、後回しにした中でいちばん小さい番号を返す
   function applyRecords(records, first){
     const st = cs();
     const incoming = [];
-    let changed = 0;
+    let changed = 0, held = null, heldOpen = false;
+    const hold = r => { if(held === null || r.rev < held) held = r.rev; };
+    const openId = formIsOpen() ? editingBookId : null;
     records.forEach(r => {
       if(r.id === '__settings'){
         // 目標は、まだ何も決めていない端末にだけ戻す
@@ -7068,9 +7079,16 @@
       }
       if(st.deletes.includes(r.id)) return;
       const local = books.find(b => b.id === r.id);
+      // 編集画面で開いている本は、閉じてから受け取る（画面の内容とずれないように）
+      if(r.id === openId){
+        const same = local && !r.deleted && r.data && st.base[r.id] &&
+          hashOf(marksOf(JSON.parse(JSON.stringify(toStoredBook(migrateBooks([Object.assign({}, r.data, { id: r.id })]).books[0]))))) === hashOf(st.base[r.id]);
+        if(!same){ hold(r); heldOpen = true; }
+        return;
+      }
       // 送受信の間にこの端末で直した本は触らない（次の同期で、直した項目を送ってから受け取る）
-      if(local && st.base[r.id] && diffBook(JSON.parse(JSON.stringify(toStoredBook(local))), st.base[r.id])) return;
-      if(local && !st.base[r.id]) return;
+      if(local && st.base[r.id] && diffBook(JSON.parse(JSON.stringify(toStoredBook(local))), st.base[r.id])){ hold(r); return; }
+      if(local && !st.base[r.id]){ hold(r); return; }
       if(r.deleted){
         delete st.base[r.id];
         if(local){ books = books.filter(b => b.id !== r.id); changed++; }
@@ -7089,7 +7107,7 @@
         st.base[b.id] = marks;
       });
     }
-    return changed;
+    return { changed: changed, held: held, heldOpen: heldOpen };
   }
 
   function refreshAfterSync(){
@@ -7102,9 +7120,10 @@
   }
 
   let syncRunning = false, syncAgain = false, syncTimer = null, syncedOnce = false;
+  let fullWanted = false, syncFailed = false, warnedOpenId = null, syncWaiters = [];
   function scheduleCloudBackup(){
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(syncNow, 1500);
+    syncTimer = setTimeout(() => syncNow(), 1500);
   }
   async function syncNow(){
     const key = passKey();
@@ -7114,8 +7133,11 @@
     if(!coversHydrated && !coverDbFailed){ scheduleCloudBackup(); return; }   // 表紙を戻す前は送らない
     if(syncRunning){ syncAgain = true; return; }
     syncRunning = true;
+    let received = null;
     try{
       const st = cs(), first = st.rev === null;
+      const full = first || fullWanted || !(Date.now() - (st.fullAt || 0) < FULL_PULL_EVERY_MS);
+      fullWanted = false;
       const items = collectChanges();
       const chunks = [];
       for(let i = 0; i < items.length; i += SYNC_CHUNK) chunks.push(items.slice(i, i + SYNC_CHUNK));
@@ -7123,8 +7145,7 @@
       let result = null, conflicted = false;
       for(let n = 0; n < chunks.length; n++){
         const last = n === chunks.length - 1;
-        // 編集中は受け取らない（開いている画面の内容で上書きしてしまうため）。送るだけにする
-        const since = (last && !formIsOpen()) ? (st.rev === null ? 0 : st.rev) : null;
+        const since = last ? (full ? 0 : st.rev) : null;
         const res = await callSync(key, chunks[n].map(x => x.change), since);
         const conflicts = res.conflicts || [];
         chunks[n].forEach(x => {
@@ -7138,12 +7159,22 @@
         saveCloudState();
       }
       let changed = 0;
-      if(result && !formIsOpen()){
-        changed = applyRecords(result.records || [], first);
-        st.rev = result.rev;
+      if(result){
+        const got = applyRecords(result.records || [], first);
+        changed = got.changed;
+        st.rev = got.held === null ? result.rev : Math.min(result.rev, got.held - 1);
+        st.lastAt = Date.now();
+        if(full) st.fullAt = st.lastAt;
         lsWrite(OLD_PENDING_KEY, null);
         saveCloudState();
+        received = changed;
+        if(got.heldOpen && warnedOpenId !== editingBookId){
+          warnedOpenId = editingBookId;
+          showToast('開いている本が別の場所で変わりました。いちど戻ると最新になります');
+        }
+        if(!got.heldOpen) warnedOpenId = null;
       }
+      syncFailed = false;
       if(changed || conflicted){
         nextIdNum = computeNextId();
         syncCoversToDb();
@@ -7161,6 +7192,7 @@
       }
     }catch(e){
       console.warn('同期に失敗しました', e);
+      syncFailed = true;
       if(e.message === 'bad key'){
         lsWrite(PASS_OFF_KEY, '1');
         currentUser = null;
@@ -7170,8 +7202,35 @@
       }
     } finally {
       syncRunning = false;
-      if(syncAgain){ syncAgain = false; scheduleCloudBackup(); }
+      refreshSyncInfo();
+      if(syncAgain || fullWanted){ syncAgain = false; scheduleCloudBackup(); }
+      if(!fullWanted){ syncWaiters.splice(0).forEach(done => done(syncFailed ? null : received)); }
     }
+  }
+
+  function refreshSyncInfo(){
+    const el = document.getElementById('lastSyncInfo');
+    const btn = document.getElementById('syncNowBtn');
+    if(!el || !btn) return;
+    el.hidden = btn.hidden = !currentUser;
+    const at = cs().lastAt;
+    const d = at ? new Date(at) : null;
+    el.textContent = '最終同期：' + (d ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') : 'まだありません') +
+      (syncFailed ? '（直近は失敗）' : '');
+  }
+  // 「今すぐ同期」：送り残しを送ってから、全部の本を受け取り直す
+  async function syncByHand(){
+    const btn = document.getElementById('syncNowBtn');
+    if(navigator.onLine === false){ showToast('オフラインです。電波が戻ると自動で同期します'); return; }
+    btn.disabled = true; btn.textContent = '同期しています…';
+    fullWanted = true;
+    const got = await new Promise(done => {
+      syncWaiters.push(done);
+      syncNow();
+      setTimeout(() => done(null), 45000);
+    });
+    btn.disabled = false; btn.textContent = '今すぐ同期';
+    showToast(got === null ? '同期できませんでした' : got ? got + '冊を取り込みました' : '最新の状態です');
   }
 
   /* ---------- ほかの場所から呼ばれる入口 ---------- */
@@ -7289,7 +7348,11 @@
     syncNow();
   }
   window.addEventListener('online', () => { hideSyncBanner(); syncNow(); });
-  document.addEventListener('visibilitychange', () => { document.visibilityState === 'visible' ? syncNow() : scheduleCloudBackup(); });
+  // 裏に回るときは待たずに送る（iPhoneは待っている間にアプリを止めてしまう）
+  document.addEventListener('visibilitychange', () => { syncNow(); });
+  window.addEventListener('pageshow', e => { if(e.persisted) syncNow(); });
+  window.addEventListener('focus', () => syncNow());
+  document.getElementById('syncNowBtn').addEventListener('click', syncByHand);
   window.addEventListener('hashchange', () => { if(/[#&]k=/.test(location.hash)){ takeKeyFromLink(); currentUser = { connected: true }; goHome(); syncNow(); } });
   setInterval(() => { if(document.visibilityState === 'visible') syncNow(); }, SYNC_EVERY_MS);
 
