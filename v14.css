@@ -1,0 +1,43 @@
+/* v14（2026-12-10）：読み始める流れ・短編集の話・記録の時間の割り振り */
+
+/* きっかけの画面 */
+.v14-kk-book{ display:flex; gap:12px; align-items:center; margin-bottom:6px; }
+.v14-kk-book .cover, .v14-kk-book img, .v14-kk-book > :first-child{ flex:0 0 auto; width:44px; max-height:64px; }
+.v14-kk-book b{ display:block; line-height:1.45; }
+.v14-kk-book small{ color:var(--ink-faint); font-size:12px; }
+.v14-kk-hints{ display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
+.v14-kk-hints .v2-chip{ font-size:12px; padding:5px 10px; }
+.v14-kk textarea{ width:100%; resize:vertical; font-size:16px; line-height:1.6; }
+.v14-kk-day{ margin-top:12px; align-items:center; }
+.v14-kk-day input{ width:auto; max-width:60%; font-size:16px; }
+
+/* 読書画面：いま読んでいる話 */
+.v14-story{ width:100%; max-width:440px; margin:10px auto 6px; text-align:left; }
+.v14-story-head{ display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:var(--ink-faint); margin-bottom:6px; }
+.v14-schips{ display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.v14-schips::-webkit-scrollbar{ display:none; }
+.v14-schip{ flex:0 0 auto; display:flex; align-items:center; gap:5px; max-width:220px; padding:7px 11px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:inherit; font:inherit; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.v14-schip i{ font-style:normal; font-size:10.5px; color:var(--ink-faint); }
+.v14-schip.done::after{ content:'✓'; font-size:11px; color:var(--accent-deep); }
+.v14-schip.on{ border-color:var(--accent); background:var(--accent-soft, rgba(102,186,132,.15)); font-weight:700; }
+.v14-schip.add{ padding:7px 13px; color:var(--accent-deep); font-weight:700; }
+.v14-story-empty{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.v14-story-write{ width:100%; margin-top:6px; }
+
+/* 話の★ */
+.v14-stars{ display:flex; align-items:center; gap:2px; }
+.v14-stars button{ border:none; background:none; font-size:28px; line-height:1; padding:2px; color:var(--line); cursor:pointer; }
+.v14-stars button.on{ color:#E0A43A; }
+.v14-stars button.half{ background:linear-gradient(90deg, #E0A43A 50%, var(--line) 50%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.v14-stars .v2-sub{ margin-left:8px; }
+
+/* 記録の時間の割り振り */
+.v14-share{ margin-top:14px; padding:12px; border-radius:12px; border:1px solid var(--line); }
+.v14-share .v2-label{ margin-top:0; }
+.v14-share-btns{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+.v14-share-range{ width:100%; accent-color:var(--accent); }
+.v14-share-text{ font-weight:700; margin:4px 0 6px; }
+
+/* 編集画面：目次から入れる */
+.v14-toc-btn{ margin-top:8px; }
+.v14-toc-btn:disabled{ opacity:.6; }
