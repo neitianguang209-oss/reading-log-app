@@ -7,6 +7,8 @@
 // todo(list/complete)・shukatsu summary・submission は 2026-11-30 追加。
 // entame(エンタメ共通知識リスト・ハブアプリ)は 2026-12-01 追加。決まりは DB の関数 entame_muse 側(削除・優先度S/A・must_know は変えられない)。
 // health(ハブの健康タブ hub_health)と entame_poster(表紙の補完)は 2026-12-04 追加。どちらも空で消す・上書きで消すことはしない。
+// study(進捗管理の勉強タブ「続きから」)は 2026-12-13 追加。決まりは DB の関数 study_muse 側(消す・隠すはできない)。
+//   track で playlist_urls を渡すと、Edge Function study-playlist で再生リストを読んで中身ごと登録する。
 // 許可する動作を絞ってある: 削除系は通さない。上書き前の中身はDBの履歴に残る。
 // 正本: reading-log-app/edge/muse-bridge.ts
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
@@ -29,6 +31,7 @@ const ALLOW: Record<string, string[]> = {
   entame: ['list', 'summary', 'watch', 'trending', 'trending_off', 'introduced', 'availability'],
   health: ['list', 'set'],
   entame_poster: ['missing', 'set'],
+  study: ['load', 'progress', 'start', 'stop', 'minutes', 'track'],
 };
 const H = { 'Content-Type': 'application/json; charset=utf-8' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: H });
@@ -379,6 +382,26 @@ async function entamePoster(action: string, args: Any) {
   return { results };
 }
 
+// 勉強タブ「続きから」。再生リストの読み込みは study-playlist に任せる(同じ合言葉を渡す)
+async function study(action: string, args: Any, key: string) {
+  if (action === 'track' && !str(args.id)) args = { ...args, id: 'm' + Date.now().toString(36) };
+  if (action === 'track' && Array.isArray(args.playlist_urls) && args.playlist_urls.length) {
+    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/study-playlist`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-kb-key': key },
+      body: JSON.stringify({ urls: args.playlist_urls }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `再生リストを読めませんでした(${r.status})`);
+    const ch: string[] = Array.isArray(args.chapter_ids) ? args.chapter_ids : [];
+    let n = 0;
+    const items = d.lists.flatMap((l: Any, i: number) => l.items.map((it: Any) => ({ n: ++n, title: it.title, url: it.url, chapter_id: ch[i] || '' })));
+    const { playlist_urls, chapter_ids: _c, ...rest } = args;
+    const res = await call('study_muse', { p_action: 'track', p_args: { ...rest, items, source_url: rest.source_url || playlist_urls.join('\n'), name: rest.name || d.lists[0]?.title } });
+    return { ...res, items_total: items.length, lists: d.lists.map((l: Any) => ({ title: l.title, count: l.items.length })) };
+  }
+  return await call('study_muse', { p_action: action, p_args: args });
+}
+
 async function submission(action: string, args: Any) {
   if (action === 'list') return { submissions: await call('shukatsu_submissions', { p_all: args.all === true }) };
   const id = Number(args.id);
@@ -411,6 +434,7 @@ Deno.serve(async (req) => {
     entame: () => call('entame_muse', { p_action: action, p_args: args }),
     health: () => health(action, args),
     entame_poster: () => entamePoster(action, args),
+    study: () => study(action, args, key),
   };
   if (local[fn]) {
     if (!(await keyOk(key))) return json({ error: 'bad key' }, 401);
