@@ -89,8 +89,9 @@ function openKikkakeSheet(id, opts){
     if(text) showToast('きっかけを書きました');
   };
   q('#kkSave').addEventListener('click', save);
-  q('#kkSaveRead').addEventListener('click', () => { save(); if(opts && opts.reading) openReading(); else startSession(id); });
-  q('#kkSkip').addEventListener('click', () => { closeSheet(); if(opts && opts.reading) openReading(); });
+  q('#kkSaveRead').addEventListener('click', () => { save(); if(opts && opts.reading) openReading(); else beginReading(id); });
+  if(opts && opts.start) q('#kkSkip').textContent = '書かずに読み始める';
+  q('#kkSkip').addEventListener('click', () => { closeSheet(); if(opts && opts.reading) openReading(); else if(opts && opts.start) beginReading(id); });
 }
 
 /* ---------- ④ 0ページから ---------- */

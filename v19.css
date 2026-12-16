@@ -1,0 +1,11 @@
+.lk-ai .lk-text{white-space:pre-wrap;line-height:1.8}
+.lk-sites{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px}
+.lk-askai{margin:8px 0}
+.bt-row{display:flex;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(128,128,128,.2);padding:10px 0;color:inherit;font:inherit;align-items:center}
+.bt-row > :first-child{width:42px;flex:0 0 42px}
+.bt-row > span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bt-row b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-main{font-size:14px}
+.bt-main em{font-style:normal;font-weight:700;font-size:17px}
+.bt-row small,.bt-detail small{opacity:.7;font-size:12px}
+.bt-detail{margin-bottom:12px}

@@ -17,11 +17,29 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){
     if(now - (ui.lookOut || 0) < 5000){ s.lookOutAt = now; writeJSON(SESSION_KEY, s); }
     else stopLookup(now);
-  } else if(s.lookOutAt){
-    if(now - s.lookOutAt > LOOK_OUT_MAX) stopLookup(s.lookOutAt + LOOK_OUT_MAX);
-    else { delete s.lookOutAt; s.lookSeen = now; ui.lookOut = 0; writeJSON(SESSION_KEY, s); }
-  }
+  } else backFromLookOut();
 });
+/* Google などから戻ったら、調べものを終えて、そのまま読書の画面へ（2026-12-17）。
+   iPhone のホーム画面版は戻ったことの知らせが来ないことがあるので、focus・pageshow・最初のタップでも拾う */
+function backFromLookOut(wait){
+  const s = activeSession;
+  if(!s || !s.lookingAt) return;
+  const out = s.lookOutAt || ui.lookOut;
+  const now = Date.now();
+  if(!out || now - out < (wait || 1200)) return;
+  delete s.lookOutAt; ui.lookOut = 0;
+  if(kindOf(s) === 'lookup'){   // 調べものだけの回は、戻る先の読書が無いのでそのまま
+    s.lookSeen = now; writeJSON(SESSION_KEY, s);
+    if(now - out > LOOK_OUT_MAX) stopLookup(out + LOOK_OUT_MAX);
+    return;
+  }
+  ui.readingOpen = true;
+  stopLookup(Math.min(now, out + LOOK_OUT_MAX));
+  showToast('読書の画面に戻りました');
+}
+window.addEventListener('focus', () => backFromLookOut());
+window.addEventListener('pageshow', () => backFromLookOut());
+document.addEventListener('pointerdown', () => backFromLookOut(4000), true);
 // 画面を見ている印。アプリが閉じられたときは、最後に見ていた時刻で区間を締める
 setInterval(() => {
   const s = activeSession;
@@ -31,6 +49,7 @@ setInterval(() => {
 (function closeLeftLookup(){
   const s = activeSession;
   if(!s || !s.lookingAt) return;
+  if(s.lookOutAt && kindOf(s) !== 'lookup') window.returnedFromGoogle = true;   // 戻る前にアプリが閉じられていた
   // 以前の版は調べている間、読書の時計を止めていた。止めずに数え直す
   if(kindOf(s) === 'read' && s.pausedAt === s.lookingAt) s.pausedAt = 0;
   stopLookup(s.lookOutAt ? s.lookOutAt + LOOK_OUT_MAX : s.lookSeen || s.lookingAt);

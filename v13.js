@@ -14,7 +14,7 @@
 async function dictLookup2(word){
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
   try{
-    const res = await fetch(WORD_LOOKUP_URL + '?f=2&w=' + encodeURIComponent(word), { headers: { apikey: SB_KEY }, signal: ctl.signal });
+    const res = await fetch(WORD_LOOKUP_URL + '?f=3&w=' + encodeURIComponent(word), { headers: { apikey: SB_KEY }, signal: ctl.signal });
     if(!res.ok) return null;
     const j = await res.json();
     return Array.isArray(j.entries) ? j.entries : null;
