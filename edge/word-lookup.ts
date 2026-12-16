@@ -1,4 +1,4 @@
-// 読書記録アプリ用：調べものの言葉を、辞書サイト(Weblio・コトバンク)から引いて、
+// 読書記録アプリ用：調べものの言葉を、辞書サイト(Weblio・コトバンク)とネット辞典(ニコニコ大百科・ピクシブ百科事典)から引いて、
 // 辞書ごとの見出しと説明だけを返す。ブラウザからは直接読めない(CORS)ので中継する。
 // 取りに行く先は固定。受け取るのは言葉だけ。本人が「調べる」を押したときに1回ずつ呼ばれる。
 // 正本: reading-log-app/edge/word-lookup.ts
@@ -11,7 +11,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } });
 
-type Entry = { src: 'weblio' | 'kotobank'; dict: string; head: string; text: string; url: string; yomi?: string };
+type Entry = { src: 'weblio' | 'kotobank' | 'nico' | 'pixiv'; dict: string; head: string; text: string; url: string; yomi?: string };
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', raquo: '»', laquo: '«', hellip: '…', mdash: '—', ndash: '–' };
 function plain(html: string): string {
@@ -110,15 +110,26 @@ async function kotobank(word: string): Promise<{ entries: Entry[]; ok: boolean }
   return { entries: [], ok: true };
 }
 
+// ネットの言葉・新しい言葉：ニコニコ大百科・ピクシブ百科事典。見出しのページの紹介文(description)だけを使う
+async function netDict(src: 'nico' | 'pixiv', word: string): Promise<Entry[]> {
+  const base = src === 'nico' ? 'https://dic.nicovideo.jp/a/' : 'https://dic.pixiv.net/a/';
+  const r = await get(base + encodeURIComponent(word));
+  if (!r.html) return [];
+  const meta = (k: string) => (new RegExp('<meta\\s+' + k + '\\s+content="([^"]*)"', 'i').exec(r.html) || [])[1] || '';
+  const text = plain(meta('name="description"') || meta('property="og:description"')).replace(/(以下で[^。]*。|「[^」]*」の意味\.\.\.).*$/s, '').trim();
+  if (text.length < 8) return [];
+  return [{ src, dict: 'ネットの言葉', head: word, text: cut(text, 400), url: r.url }];
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.headers.get('apikey') !== APP_KEY) return json({ error: 'forbidden' }, 403);
   const word = (new URL(req.url).searchParams.get('w') || '').normalize('NFKC').replace(/[「」『』"“”]/g, '').trim();
   if (!word || word.length > 40) return json({ error: 'word' }, 400);
-  const [w, k] = await Promise.all([weblio(word), kotobank(word)]);
+  const [w, k, n, p] = await Promise.all([weblio(word), kotobank(word), netDict('nico', word), netDict('pixiv', word)]);
   // 同じ辞書が両方にあるときはコトバンクの方を残す(見出しと説明の区切りがはっきりしている)
   const seen = new Set(k.entries.map(e => e.dict + '|' + e.text.slice(0, 20)));
   const kdicts = new Set(k.entries.map(e => e.dict));
-  const entries = k.entries.concat(w.entries.filter(e => !kdicts.has(e.dict) && !seen.has(e.dict + '|' + e.text.slice(0, 20))));
+  const entries = k.entries.concat(w.entries.filter(e => !kdicts.has(e.dict) && !seen.has(e.dict + '|' + e.text.slice(0, 20))), n, p);
   return json({ word, entries, fmt: 2, reached: { weblio: w.ok, kotobank: k.ok } });
 });
