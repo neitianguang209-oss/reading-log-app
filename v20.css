@@ -1,0 +1,73 @@
+/* v20（2026-12-22） */
+
+/* ホーム */
+.room{ max-width:280px; }
+.v20-now{ position:relative; margin-top:14px; }
+.v20-now .frog-peek{ position:absolute; right:18px; top:-40px; width:56px; margin:0; pointer-events:none; }
+.v20-now-body{ display:flex; gap:16px; }
+.v20-now .v2-cover{ flex:0 0 112px; width:112px; height:160px; cursor:pointer; }
+.v20-now.small .v2-cover{ flex-basis:72px; width:72px; height:103px; }
+.v20-now-info{ flex:1; min-width:0; }
+.v20-page{ margin-top:6px; font-size:12.5px; color:var(--ink-soft); }
+.v20-page b{ font-size:19px; color:var(--ink); }
+.v20-now .v2-progress{ margin-top:12px; }
+.v20-meta{ margin-top:4px; }
+
+/* 本棚：状態の切り替えと表紙・背表紙 */
+#shelfTabs{ gap:15px; }
+#shelfTabs button small{ font-size:10.5px; margin-left:3px; color:var(--ink-faint); font-weight:600; }
+#v20Bar{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 var(--side) 10px; }
+#v20Bar button{ border:1px solid var(--line-strong); background:var(--surface); color:var(--ink-soft); font:inherit; font-size:12px; font-weight:700; border-radius:var(--pill); padding:6px 12px; cursor:pointer; }
+#v20Bar button.on{ border-color:var(--accent); color:var(--accent); }
+.v20-view{ display:flex; gap:4px; }
+.shelf-panel .panel-label:first-child, .shelf-panel #filterTabs{ display:none; }
+.shelf-panel .shelf-more .panel-label:first-child{ display:block; margin-top:0; }
+
+/* 棚の名前 */
+.v20-shelf-name{ display:flex; align-items:baseline; gap:8px; margin:18px 2px 8px; }
+.v20-shelf-name:first-child{ margin-top:4px; }
+.v20-shelf-name b{ font-size:14px; }
+.v20-shelf-name span{ font-size:11px; color:var(--ink-faint); }
+
+/* 木の棚板 */
+.shelf-board{ height:12px; border-radius:0;
+  background:linear-gradient(#E2BC8B 0, #E2BC8B 3px, #BE8F5E 3px, #A87A4C 100%); }
+.shelf-board::after{ display:block; content:''; position:absolute; left:0; right:0; top:100%; height:8px;
+  background:linear-gradient(rgba(90,60,30,.24), rgba(90,60,30,0)); }
+.series-card .book-state-mini{ display:none; }
+
+/* 背表紙の棚：1段ごとに棚板を引く */
+.v20-spines{ display:flex; flex-wrap:wrap; align-items:flex-end; column-gap:2px; row-gap:0; margin:0 -6px; padding:0 6px;
+  background:repeating-linear-gradient(transparent 0 180px, #E2BC8B 180px 183px, #B4854F 183px 192px, rgba(90,60,30,.18) 192px, transparent 200px 204px); }
+.v20-spine{ position:relative; margin-bottom:24px; padding:8px 0 4px; border:none; border-radius:3px 3px 1px 1px; cursor:pointer; overflow:hidden; color:#fff; font:inherit;
+  display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+  box-shadow:inset 3px 0 0 rgba(255,255,255,.22), inset -3px 0 0 rgba(0,0,0,.16); }
+.v20-spines::after{ content:''; flex:1; height:204px; }
+.v20-spine span{ writing-mode:vertical-rl; font-size:12px; font-weight:700; line-height:1.2; max-height:128px; overflow:hidden; white-space:nowrap; text-shadow:0 1px 1px rgba(0,0,0,.35); }
+.v20-spine i{ font-style:normal; font-size:8.5px; font-weight:700; white-space:nowrap; }
+
+/* 言葉の検索 */
+.v20-tatoe p{ margin:6px 0 0; }
+.v20-gimg{ display:block; text-align:center; margin:0 0 12px; }
+
+/* 本の追加 */
+.v20-add-only{ display:none; }
+#screenForm.v20-add .v20-add-only{ display:block; }
+#screenForm.v20-add .v14-kk-hints.v20-add-only{ display:flex; margin-bottom:8px; }
+#screenForm.v20-add .form > :not(.v20-keep){ display:none; }
+#screenForm.v20-add .v20-keep.v20-off{ display:none; }
+#screenForm.v20-add .save-bar{ display:none; }
+.v20-choice{ display:flex; gap:8px; }
+.v20-choice button{ flex:1; padding:13px 4px; border:1.5px solid var(--accent-line); background:var(--surface); color:var(--accent); font:inherit; font-size:13.5px; font-weight:700; border-radius:14px; cursor:pointer; }
+.v20-choice button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+.v20-go{ padding:18px 0 40px; }
+.v20-go .v2-btn{ width:100%; padding:15px; font-size:15px; }
+#screenForm .eyebrow{ display:none; }
+
+/* 付箋の一覧の小さい表紙：頭文字が画面の真ん中にはみ出していた */
+.phrase-cover{ position:relative; overflow:hidden; }
+.phrase-cover .mono{ inset:2px; font-size:14px; }
+#shelfWrap .shelf-grid + *{ margin-top:22px; }
+.v20-page span{ white-space:nowrap; }
+.v20-now:first-of-type .frog-peek{ top:-30px; width:48px; }
+.home-head + .v20-now, .nudge + .v20-now{ margin-top:34px; }

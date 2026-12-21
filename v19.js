@@ -50,7 +50,7 @@ async function askAiWord(word){
   const prompt = '調べたいこと：' + word + '\n' +
     (b ? '読んでいる本：『' + oneLine(b.title) + '』' + (b.author || '') + '（この本に関係があれば、その意味を先に。関係なければ触れない）\n' : '') +
     '言葉ならその意味、漢字なら読みと意味、うろ覚えの説明や質問なら当てはまる言葉や答えを教えてください。新しい言葉・ネットの言葉・固有名詞も対象です。';
-  const system = '日本語の調べもの係です。最初の行は「言葉（読み）」、次の行から意味を短く分かりやすく。必要なら使い方の例を1つ。全体で250字以内。記号の装飾（** や #）は使わない。分からないときは正直に「はっきりしません」と書く。';
+  const system = '日本語の調べもの係です。最初の行は「言葉（読み）」、次の行から意味を短く分かりやすく。必要なら使い方の例を1つ。全体で350字以内。たとえ・比喩・慣用句としても使う言葉（例：パブロフの犬）は、意味を「【もとの意味】」「【たとえとしての使い方】」「【例文】」の3つに分け、たとえの方を具体的に書く。記号の装飾（** や #）は使わない。分からないときは正直に「はっきりしません」と書く。';
   const body = search => {
     const o = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2048 } };
     if(search) o.tools = [{ google_search: {} }];
@@ -133,7 +133,8 @@ showMeaning = async function(word){
   await showMeaningV18(core);
   if(ui.lookShown !== core) return;
   const g = composeBest;
-  addAiBox(core, !g || g.word !== core || g.score < 20);
+  const phrase = /[ぁ-んァ-ヶ一-龠]の[ァ-ヶ一-龠ぁ-ん]/.test(core) || core.length >= 5;   // たとえで使いそうな言葉は、キーがあれば自動で聞く
+  addAiBox(core, !g || g.word !== core || g.score < 20 || (phrase && !!readOcrKey()));
 };
 let composeBest = null;
 const composeLookV18 = composeLook;

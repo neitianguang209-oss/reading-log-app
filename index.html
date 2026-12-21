@@ -1394,6 +1394,7 @@
 <link rel="stylesheet" href="v17.css">
 <link rel="stylesheet" href="v18.css">
 <link rel="stylesheet" href="v19.css">
+<link rel="stylesheet" href="v20.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -1470,7 +1471,7 @@
          場所を取りすぎないようにする（listHeader.compact） -->
     <div class="list-header" id="listHeader">
       <div class="search-wrap">
-        <input type="text" id="searchInput" class="search-input" placeholder="タイトル・著者・付箋のフレーズで探す" enterkeyhint="search" autocomplete="off">
+        <input type="text" id="searchInput" class="search-input" placeholder="題名・著者・言葉で探す" enterkeyhint="search" autocomplete="off">
         <button type="button" class="search-clear" id="searchClearBtn" aria-label="検索をやめる">×</button>
       </div>
       <div class="shelf-tabs" id="shelfTabs"></div>
@@ -3925,7 +3926,7 @@
     }
     if(filtered.length === 0){
       const msg = books.length === 0
-        ? 'まだ本が登録されていません。<br>右下の「＋」から追加しましょう。'
+        ? 'まだ本が登録されていません。<br>下の「＋」から追加しましょう。'
         : isSearching
           ? '一致する本が見つかりません。<br>タイトル・著者のほか、感想や付箋メモの文章も探しています。'
           : 'この条件の本はありません。';
@@ -10212,6 +10213,7 @@
 <script src="v17.js"></script>
 <script src="v18.js"></script>
 <script src="v19.js"></script>
+<script src="v20.js"></script>
 
 </body>
 </html>

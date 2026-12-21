@@ -83,7 +83,7 @@ function openKikkakeSheet(id, opts){
     if(!bk) return;
     let changed = false;
     if(text && text !== (bk.kikkake || '')){ bk.kikkake = text; changed = true; }
-    if(d && d !== bk.startDate){ bk.startDate = d; changed = true; }
+    if(d && d !== bk.startDate && bk.status !== 'tsundoku'){ bk.startDate = d; changed = true; }
     if(changed){ saveBooks(); cloudSetBook(bk); }
     closeSheet(); refreshActive();
     if(text) showToast('きっかけを書きました');
