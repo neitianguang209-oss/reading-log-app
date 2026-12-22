@@ -61,6 +61,8 @@ const oneLine = s => String(s || '').replace(/\s*\n\s*/g, ' ');
 const yen = n => '¥' + Math.round(n).toLocaleString('ja-JP');
 const num = n => Math.round(n).toLocaleString('ja-JP');
 const dateOfMs = ms => toDateStr(new Date(ms));
+// 本棚で分けるときの状態。途中でやめた本は、保存の形はステイのまま plus.stopped で見分ける
+const shelfStatusOf = b => b.status === 'stay' && b.plus && b.plus.stopped ? 'stop' : b.status;
 const mdText = d => d ? parseInt(d.slice(5, 7), 10) + '/' + parseInt(d.slice(8, 10), 10) : '—';
 // 記録した時間は秒まで出す
 function durationText(ms){
@@ -1667,7 +1669,7 @@ function v2RenderShelfTabs(){
 // いまの著者・状態・検索に当たる本（ジャンルなどを選ぶ前の母数）
 function shelfBase(){
   const terms = searchQuery.trim() ? preparePhraseQuery(searchQuery).terms.map(f => f.str) : null;
-  return books.filter(b => (!statusFilter || b.status === statusFilter) &&
+  return books.filter(b => (!statusFilter || shelfStatusOf(b) === statusFilter) &&
     (!shelfAuthor || authorsOf(b).includes(shelfAuthor)) && (!terms || searchHit(b, terms).hit));
 }
 // 絞り込みの中身：ジャンル → 小分類 → 書き方・判型 と、タップするたびに次の段が開く

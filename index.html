@@ -1396,6 +1396,7 @@
 <link rel="stylesheet" href="v19.css">
 <link rel="stylesheet" href="v20.css">
 <link rel="stylesheet" href="v21.css">
+<link rel="stylesheet" href="v22.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -3158,7 +3159,7 @@
   }
   function bookPassesFilters(b){
     return (typeof v2ShelfFilter !== 'function' || v2ShelfFilter(b)) &&
-      (!statusFilter || b.status === statusFilter) &&
+      (!statusFilter || shelfStatusOf(b) === statusFilter) &&
       (!majorFilter || b.majorCategory === majorFilter) &&
       (!minorFilter || (minorFilter === NO_MINOR ? !(b.minorCategories || []).length : (b.minorCategories || []).includes(minorFilter))) &&
       (!formatFilter || b.format === formatFilter) &&
@@ -10216,6 +10217,7 @@
 <script src="v19.js"></script>
 <script src="v20.js"></script>
 <script src="v21.js"></script>
+<script src="v22.js"></script>
 
 </body>
 </html>

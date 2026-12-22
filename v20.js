@@ -113,15 +113,15 @@ function shelfOf(u){
     const i = categories.findIndex(c => c.id === b.majorCategory);
     return i >= 0 ? [i, categories[i].label] : [999, '分類なし'];
   }
-  const tail = { reading: '読書中', stay: 'ひと休み', tsundoku: '積読' };
+  const tail = { reading: '読書中', stay: 'ひと休み', tsundoku: '積読', stop: '途中でやめた' };
   if(sortOrder === 'rating-desc' || sortOrder === 'rating-asc'){
-    if(b.status !== 'done') return [{ reading: 101, stay: 102, tsundoku: 103 }[b.status], tail[b.status]];
+    if(b.status !== 'done') return [{ reading: 101, stay: 102, tsundoku: 103, stop: 104 }[shelfStatusOf(b)], tail[shelfStatusOf(b)]];
     if(!u.rating) return [100, '評価なし'];
     const step = Math.floor(u.rating * 2) / 2;
     return [sortOrder === 'rating-desc' ? 10 - step : step, '★' + step];
   }
   if(b.status === 'reading') return [-1e9, '読書中'];
-  if(b.status !== 'done') return [b.status === 'stay' ? 1e9 : 2e9, tail[b.status]];
+  if(b.status !== 'done') return [{ stay: 1e9, tsundoku: 2e9, stop: 3e9 }[shelfStatusOf(b)], tail[shelfStatusOf(b)]];
   const ym = (b.endDate || '').slice(0, 7);
   if(!ym) return [5e8, '読了日なし'];
   const n = Number(ym.replace('-', ''));
@@ -205,8 +205,8 @@ v2RenderShelfTabs = function(){
   renderShelfBank();
   const picked = pickedList();
   const tab = (key, label) => '<button type="button" data-st="' + key + '" class="' + ((statusFilter || '') === key ? 'on' : '') + '">' + label +
-    (key ? '<small>' + books.filter(b => b.status === key).length + '</small>' : '') + '</button>';
-  $('shelfTabs').innerHTML = tab('', 'すべて') + tab('reading', '読書中') + tab('tsundoku', '積読') + tab('done', '読了') + tab('stay', 'ひと休み') +
+    (key ? '<small>' + books.filter(b => shelfStatusOf(b) === key).length + '</small>' : '') + '</button>';
+  $('shelfTabs').innerHTML = tab('', 'すべて') + tab('reading', '読書中') + tab('tsundoku', '積読') + tab('done', '読了') + tab('stay', 'ひと休み') + (statusFilter === 'stop' || books.some(b => shelfStatusOf(b) === 'stop') ? tab('stop', '途中でやめた') : '') +
     (shelfAuthor ? '<button type="button" data-author-off class="on">著者：' + esc(shelfAuthor) + ' ×</button>' : '');
   let bar = $('v20Bar');
   if(!bar){
