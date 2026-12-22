@@ -459,6 +459,7 @@ let v20Adding = false;
     const saved = commitFormData(data);
     lastAutosavedJSON = JSON.stringify(data);
     leave();
+    afterRegister(saved);
     if(saved.status === 'reading'){
       settings.homeFirst = saved.id; saveSettings();
       resetShelfFilters(); goHome();

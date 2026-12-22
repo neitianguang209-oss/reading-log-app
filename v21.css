@@ -1,0 +1,26 @@
+/* v21（2026-12-22）話の一覧・巻 */
+.v21-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+.v21-seg{ display:flex; border:1px solid var(--line-strong); border-radius:var(--pill); overflow:hidden; }
+.v21-seg button{ border:none; background:none; font:inherit; font-size:11.5px; font-weight:700; padding:6px 11px; color:var(--ink-soft); cursor:pointer; }
+.v21-seg button.on{ background:var(--accent); color:#fff; }
+.v21-row, .v21-stories .character-entry{ border-radius:0; }
+.v21-row{ display:flex; align-items:center; gap:9px; padding:10px 0; border-top:1px solid var(--line); cursor:pointer; }
+.v21-row i{ font-style:normal; font-size:11px; color:var(--ink-faint); min-width:16px; text-align:right; }
+.v21-row b{ flex:1; min-width:0; font-size:14px; font-weight:600; line-height:1.4; }
+.v21-row small{ font-size:11px; color:var(--ink-faint); white-space:nowrap; }
+.v21-row span{ font-size:12px; font-weight:700; color:var(--accent); white-space:nowrap; }
+.v21-stories .character-entry{ cursor:pointer; }
+.v21-fold summary{ padding:9px 0; font-size:13px; font-weight:700; color:var(--ink-soft); cursor:pointer; }
+.v21-tools{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.v21-now{ display:flex; gap:8px; margin-top:6px; }
+.v21-now .v2-btn{ flex:1; width:auto; margin:0; padding:11px 6px; font-size:13px; }
+
+/* 編集画面：感想のない話は1行 */
+.v21-open{ display:none; }
+.story-card.v21-mini{ display:flex; align-items:center; gap:8px; padding:8px 12px; }
+.story-card.v21-mini > *{ display:none; }
+.story-card.v21-mini > .memo-top{ display:contents; }
+.story-card.v21-mini .impression-index-label{ font-size:11px; white-space:nowrap; }
+.story-card.v21-mini .memo-del{ order:4; white-space:nowrap; font-size:11px; }
+.story-card.v21-mini > .story-title{ display:block; flex:1; min-width:0; width:auto; margin:0; order:2; }
+.story-card.v21-mini > .v21-open{ display:block; order:3; border:1px solid var(--accent-line); background:none; color:var(--accent); font:inherit; font-size:12px; font-weight:700; border-radius:var(--pill); padding:6px 12px; white-space:nowrap; cursor:pointer; }
