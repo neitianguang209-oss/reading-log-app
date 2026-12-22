@@ -1,6 +1,6 @@
 /* =========================================================
    v20（2026-12-22）見直し20項目
-   ① ホーム：今読んでいる本を大きく、メモ待ちはすぐ下。最近読んだ・次に読みたい等は外す
+   ① ホーム：最近読んだ・次に読みたい等は外す（本のカードは小さめ）
    ② 本棚：状態の切り替えを常に出す／棚を分けて並べる／表紙と背表紙／並び替え追加／絞り込みを1画面に
    ③ 本の検索：題名・著者が合う本を先に
    ④ 言葉の検索：別名の見出し（パブロフの犬→条件反射）を正解に／たとえの使い方／画像の探し先を追加
@@ -9,41 +9,38 @@
 ========================================================= */
 
 /* ---------- ① ホーム ---------- */
-function v20NowCard(b, small){
-  const g = settings.showPages ? progressOf(b) : null;
-  const cur = settings.showPages ? currentPageOf(b) : 0;
-  const today = todayStr();
-  const days = b.startDate ? Math.max(1, Math.round((dateToTime(today) - dateToTime(b.startDate)) / 86400000) + 1) : 0;
-  const last = (plusOf(b).sessions || []).map(s => s.date).filter(Boolean).sort().pop();
-  const meta = [days ? days + '日目' : '', last ? '前回 ' + (last === today ? '今日' : mdText(last)) : ''].filter(Boolean).join('・');
-  const prog = g ? '<div class="v2-progress"><i style="width:' + g.pct + '%"></i></div><div class="v20-page"><b>p.' + g.cur + '</b> / ' + g.total + '（' + g.pct + '%）<span>・あと' + Math.max(0, g.total - g.cur) + 'ページ</span></div>'
-    : cur ? '<div class="v20-page"><b>p.' + cur + '</b> まで</div>' : '';
-  const mine = activeSession && activeSession.bookId === b.id;
-  return '<div class="v2-card v20-now' + (small ? ' small' : '') + '">' + (small || !settings.frog ? '' : frogPeekSVG()) +
-    '<div class="v20-now-body">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="v20-now-info">' +
-    '<div class="home-now-title" data-open="' + esc(b.id) + '">' + esc(oneLine(b.title)) + '</div><div class="v2-sub">' + esc(b.author || '') + '</div>' +
-    prog + (meta ? '<div class="v2-sub v20-meta">' + meta + '</div>' : '') + '</div></div>' +
-    '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-quote="' + esc(b.id) + '">＋ 引用・進み具合</button></div></div>';
-}
+// 読書中の本は小さめのカード（大きくした版は、下までスクロールが要るので戻した）
 renderHome = function(){
   const reading = currentReading();
+  const today = todayStr();
+  const nowCard = b => {
+    const measured = speedOf(plusOf(b).sessions || []);
+    const days = b.startDate ? Math.max(1, Math.round((dateToTime(today) - dateToTime(b.startDate)) / 86400000) + 1) : 0;
+    const mine = activeSession && activeSession.bookId === b.id;
+    return '<div class="v2-card home-now-card">' + frogPeekSVG() + '<div class="home-now">' + coverHTML(b, 'data-open="' + esc(b.id) + '"') + '<div class="home-now-info">' +
+      '<div class="home-now-title" data-open="' + esc(b.id) + '">' + esc(oneLine(b.title)) + '</div><div class="v2-sub">' + esc(b.author || '') + '</div>' +
+      '<div class="v2-sub" style="margin-top:8px">' + [days ? days + '日目' : '', settings.showTime && settings.showPages && measured.pages ? measured.pages + 'ページを' + durationText(measured.ms) : ''].filter(Boolean).join('・') + '</div>' + progressHTML(b) + '</div></div>' +
+      '<div class="home-actions"><button type="button" class="v2-btn fill" data-start="' + esc(b.id) + '">' + (mine ? '読書中を開く' : '読書を始める') + '</button><button type="button" class="v2-btn" data-quote="' + esc(b.id) + '">＋ 引用・進み具合</button></div></div>';
+  };
+  const alsoRow = b => '<div class="also-row">' + coverHTML(b, 'data-top="' + esc(b.id) + '"') + '<div class="t" data-top="' + esc(b.id) + '"><b>' + esc(oneLine(b.title)) + '</b>' + progressHTML(b) + '</div>' +
+    '<button type="button" class="v2-btn small fill" data-start="' + esc(b.id) + '">読む</button><button type="button" class="v2-btn small" data-quote="' + esc(b.id) + '">引用</button></div>';
   const month = totalsFor(periodRange('month', 0));
-  const todays = allSessions().filter(s => s.date === todayStr());
+  const todays = allSessions().filter(s => s.date === today);
   const todayPages = todays.reduce((a, s) => a + sessionPages(s), 0), todayTime = todays.reduce((a, s) => a + readMs(s), 0);
   const todayText = todayPages ? todayPages + '<small>ページ</small>' + (todayTime ? ' ' + unitsHTML(todayTime) : '') : unitsHTML(todayTime);
   const week = totalsFor(periodRange('week', 0));
   const cell = (k, v, tab) => '<div class="tappable" data-goto="' + tab + '"><div class="k">' + k + '</div><div class="v num">' + v + '</div></div>';
   $('homeBody').innerHTML = (settings.room ? roomSVG() : '') +
-    '<div class="v2-head home-head"><h1>いま読んでいる本</h1><span>' + mdText(todayStr()) + '</span></div>' + nudgeHTML() +
-    (reading.length ? reading.map((b, i) => v20NowCard(b, i > 0)).join('')
+    '<div class="v2-head home-head"><h1>いま読んでいる本</h1><span>' + mdText(today) + '</span></div>' + nudgeHTML() +
+    (reading.length ? nowCard(reading[0]) + (reading.length > 1 ? '<div class="v2-card home-also">' + reading.slice(1).map(alsoRow).join('') + '</div>' : '')
       : '<div class="v2-card v2-empty">読書中の本はありません。<br>下の「＋」から本を追加するか、本棚の「積読」から始めましょう。</div>') +
-    waitingImpressionHTML() + phaseListHTML() + inboxHTML() +
     '<div class="bank home-bank" data-color="' + esc(settings.bank) + '">' +
       '<div class="home-bank-top tappable" data-goto="bank"><div class="k">今月の読書資産</div><div class="bal">' + num(month.money) + '<small>円</small></div>' +
       '<div class="sub">これまで ' + yen(balanceNow()) + '　通帳 ›</div></div>' +
       '<div class="home-bank-row">' +
       (settings.showTime ? cell('今日の記録', todayText, 'calendar') : cell('今週の読了', week.count + '<small>冊</small>', 'summary')) +
-      cell('今月の読了', month.count + '<small>冊</small>', 'summary') + '</div></div>';
+      cell('今月の読了', month.count + '<small>冊</small>', 'summary') + '</div></div>' +
+    waitingImpressionHTML() + phaseListHTML() + inboxHTML();
 };
 
 /* ---------- ②③ 本棚 ---------- */
@@ -138,6 +135,8 @@ function spineHTML(b){
   return '<button type="button" class="v20-spine" data-spine="' + esc(b.id) + '" style="width:' + w + 'px;height:' + h + 'px;margin-top:' + (180 - h) + 'px;background-color:' + genreColor(b.majorCategory) + '">' +
     '<span>' + esc(oneLine(b.title)) + '</span>' + (ratingOf(b) ? '<i>★' + ratingOf(b) + '</i>' : b.status === 'reading' ? '<i>読中</i>' : '') + '</button>';
 }
+// 棚の区切りで段を改めない（途中に空きができないように、全部の本を続けて並べる）。
+// 区切りは、そのまとまりの最初の本の棚板に小さな札で示す
 function drawShelves(list){
   const wrap = $('shelfWrap');
   const units = shelfUnits(list);
@@ -147,30 +146,35 @@ function drawShelves(list){
     if(!shelves.has(name)) shelves.set(name, { order, name, units: [] });
     shelves.get(name).units.push(u);
   });
-  const rows = Array.from(shelves.values()).sort((a, c) => a.order - c.order);
-  wrap.innerHTML = '';
-  rows.forEach(s => {
-    if(s.name){
-      const h = document.createElement('div');
-      h.className = 'v20-shelf-name';
-      h.innerHTML = '<b>' + esc(s.name) + '</b><span>' + s.units.reduce((n, u) => n + u.books.length, 0) + '冊</span>';
-      wrap.appendChild(h);
-    }
+  const ordered = [];
+  Array.from(shelves.values()).sort((a, c) => a.order - c.order).forEach(s => {
     if(sortOrder === 'rating-desc') s.units.sort((a, c) => c.rating - a.rating);
     if(sortOrder === 'rating-asc') s.units.sort((a, c) => a.rating - c.rating);
-    if(settings.shelfView === 'spine' && !selectMode){
-      const row = document.createElement('div');
-      row.className = 'v20-spines';
-      row.innerHTML = s.units.map(u => u.books.map(spineHTML).join('')).join('');
-      wrap.appendChild(row);
-      return;
-    }
-    const grid = document.createElement('div');
-    grid.className = 'shelf-grid';
-    s.units.forEach(u => grid.appendChild(u.key ? buildSeriesCard(u.key, u.books) : buildBookCard(u.books[0])));
-    fillShelfRow(grid);
-    wrap.appendChild(grid);
+    const name = s.name.replace(/^20(\d\d)年(\d+)月に読了$/, '$1年$2月');
+    s.units.forEach((u, i) => ordered.push({ u, tag: i ? '' : name }));
   });
+  const tagHTML = tag => '<span class="v20-tag">' + esc(tag) + '</span>';
+  wrap.innerHTML = '';
+  if(settings.shelfView === 'spine' && !selectMode){
+    const row = document.createElement('div');
+    row.className = 'v20-spines';
+    row.innerHTML = ordered.map(({ u, tag }) => u.books.map((b, i) => {
+      const html = spineHTML(b);
+      return tag && !i ? html.replace('class="v20-spine"', 'class="v20-spine tagged"').replace('</button>', tagHTML(tag) + '</button>') : html;
+    }).join('')).join('');
+    wrap.appendChild(row);
+    return;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'shelf-grid';
+  ordered.forEach(({ u, tag }) => {
+    const card = u.key ? buildSeriesCard(u.key, u.books) : buildBookCard(u.books[0]);
+    const board = card.querySelector('.shelf-board');
+    if(tag && board) board.insertAdjacentHTML('beforeend', tagHTML(tag));
+    grid.appendChild(card);
+  });
+  fillShelfRow(grid);
+  wrap.appendChild(grid);
 }
 $('shelfWrap').addEventListener('click', e => {
   const s = e.target.closest('[data-spine]');
