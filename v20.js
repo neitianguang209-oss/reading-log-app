@@ -241,6 +241,9 @@ $('shelfTabs').addEventListener('click', e => {
   statusFilter = t.dataset.st || null;
   renderList();
 }, true);
+// 冊数は「付箋がない本」も効かせて数える
+const shelfBaseV19 = shelfBase;
+shelfBase = function(){ const list = shelfBaseV19(); return shelfNoMemo ? list.filter(memoMissing) : list; };
 const renderDrillV19 = renderDrill;
 renderDrill = function(){
   moreOpen = true;
@@ -251,13 +254,13 @@ renderDrill = function(){
   box.insertAdjacentHTML('afterbegin', '<div class="panel-label">並び順</div><div class="drill-row">' +
     SORT_OPTIONS.map(o => '<button type="button" class="drill-chip' + (sortOrder === o[0] ? ' on' : '') + '" data-sort="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>');
   const done = box.querySelector('[data-close]');
-  if(done) done.insertAdjacentHTML('beforebegin', '<div class="drill-row"><small>メモ</small><button type="button" class="drill-chip' + (shelfNoMemo ? ' on' : '') + '" data-nomemo>読了で付箋がない本<span class="n">' + books.filter(memoMissing).length + '</span></button></div>');
+  if(done) done.insertAdjacentHTML('beforebegin', '<div class="drill-row"><small>メモ</small><button type="button" class="drill-chip' + (shelfNoMemo ? ' on' : '') + '" data-nomemo>読了で付箋がない本<span class="n">' + shelfBaseV19().filter(b => memoMissing(b) && matchesPick(b, currentPick())).length + '</span></button></div>');
 };
 $('shelfMoreBox').addEventListener('click', e => {
   const s = e.target.closest('[data-sort]'), m = e.target.closest('[data-nomemo]');
   if(!s && !m) return;
   e.stopPropagation();
-  if(s){ sortOrder = s.dataset.sort; saveSort(); } else shelfNoMemo = !shelfNoMemo;
+  if(s){ sortOrder = s.dataset.sort; saveSortOrder(); } else shelfNoMemo = !shelfNoMemo;
   renderList();
 }, true);
 
