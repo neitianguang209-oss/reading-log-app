@@ -1,1 +1,23 @@
 /* v23：「調べる」の作り直し */
+.wk-note{ margin:2px 0 8px; }
+.wk-read{ display:block; text-align:center; text-decoration:none; margin-top:12px; }
+.wk-senses{ margin:4px 0 10px; }
+.wk-sense{ display:block; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; padding:9px 2px; cursor:pointer; }
+.wk-sense b{ font-size:14px; color:var(--accent-deep); overflow-wrap:anywhere; }
+.wk-sense small{ display:block; font-size:12px; line-height:1.5; color:var(--ink-soft); }
+.wk-list{ margin-bottom:8px; }
+.wk-item{ border-bottom:1px solid var(--line); }
+.wk-item-main{ display:flex; gap:11px; align-items:flex-start; width:100%; text-align:left; border:none; background:none; color:var(--ink); font:inherit; padding:11px 2px; cursor:pointer; }
+.wk-item-main img{ flex:0 0 58px; width:58px; height:58px; object-fit:cover; border-radius:8px; background:#fff; }
+.wk-item-main span{ flex:1; min-width:0; }
+.wk-item-main b{ display:block; font-size:14.5px; line-height:1.4; color:var(--accent-deep); overflow-wrap:anywhere; }
+.wk-item-main small{ display:block; font-size:11.5px; color:var(--ink-soft); }
+.wk-item-main em{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font-style:normal; font-size:12.5px; line-height:1.6; color:var(--ink-soft); }
+.wk-item-main mark{ background:var(--accent-tint); color:inherit; border-radius:3px; }
+.wk-spoil > summary{ cursor:pointer; font-size:12.5px; font-weight:700; color:var(--warn); padding:6px 2px 10px; }
+.wk-spoil p{ margin:0 0 10px; font-size:12.5px; line-height:1.7; }
+.wk-moreitems > summary{ cursor:pointer; font-size:13px; font-weight:700; color:var(--accent-deep); padding:8px 2px; }
+.wk-year p{ margin:0; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; line-height:1.6; }
+.wk-year p.h{ font-weight:700; }
+.wk-year p:last-of-type{ border-bottom:none; }
+.lk-near.wk-guess span{ white-space:normal; }
