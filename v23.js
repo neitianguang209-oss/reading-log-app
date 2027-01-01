@@ -1111,4 +1111,6 @@ speedOf = function(list){
 };
 window.wkTest = { fetchWord: wkFetchWord, rank: wkRank, decide: wkDecide, parse: wkParse, make: html => { const p = wkParse(html); return wkKids(p.doc.body, document.createElement('div'), { title: '試験' }); }, open: wkOpen, trail: () => wkTrail };   // 手元で確かめるとき用
 
+// v24 から記事の層を操作するための窓口（パンくず・戻る操作）
+window.v24wk = { get trail(){ return wkTrail; }, set trail(v){ wkTrail = v; }, show: wkShow, hide: wkHide, acts: wkActs, layer: wkLayer, viewer: wkViewer, pop: wkPop, paper: wkPaper };
 })();
