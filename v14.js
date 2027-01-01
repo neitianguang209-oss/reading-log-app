@@ -63,13 +63,13 @@ function openKikkakeSheet(id, opts){
   const day = b.startDate || todayStr();
   const el = openSheet('読み始める前に', '<div class="v14-kk">' +
     '<div class="v14-kk-book">' + coverHTML(b) + '<div><b>' + esc(oneLine(b.title)) + '</b><small>' + esc(b.author || '') + '</small></div></div>' +
-    '<label class="v2-label" for="kkText">きっかけ・期待<small class="v2-sub">　なぜ選んだか、何を得たいか（空でも大丈夫）</small></label>' +
+    '<label class="v2-label" for="kkText">きっかけ・期待<small class="v2-sub">　なぜ選んだか、何を得たいか（任意）</small></label>' +
     '<div class="v14-kk-hints">' + KIKKAKE_HINTS.map(h => '<button type="button" class="v2-chip" data-kk="' + esc(h) + '">' + esc(h) + '</button>').join('') + '</div>' +
     '<textarea class="v2-input" id="kkText" rows="4" placeholder="例：友だちが「最後の一話がいい」と言っていたから">' + esc(b.kikkake || '') + '</textarea>' +
     '<div class="set-line v14-kk-day"><span>読み始めた日</span><input class="v2-input" id="kkDay" type="date" value="' + esc(day) + '" max="' + todayStr() + '"></div>' +
-    '<button type="button" class="v2-btn fill" id="kkSaveRead" style="width:100%;margin-top:14px;padding:14px">' + (opts && opts.reading ? '書いて読書の画面へ' : '書いて、読み始める') + '</button>' +
-    '<button type="button" class="v2-btn" id="kkSave" style="width:100%;margin-top:10px">' + (opts && opts.reading ? '書いておく' : '書いておく（読むのはあとで）') + '</button>' +
-    '<button type="button" class="v2-btn quiet" id="kkSkip" style="width:100%;margin-top:6px">いまは書かない</button></div>');
+    '<button type="button" class="v2-btn fill" id="kkSaveRead" style="width:100%;margin-top:14px;padding:14px">' + (opts && opts.reading ? 'きっかけを保存して読書の画面へ' : 'きっかけを保存して読書を始める') + '</button>' +
+    '<button type="button" class="v2-btn" id="kkSave" style="width:100%;margin-top:10px">' + (opts && opts.reading ? 'きっかけを保存' : 'きっかけだけ保存') + '</button>' +
+    '<button type="button" class="v2-btn quiet" id="kkSkip" style="width:100%;margin-top:6px">きっかけを書かずに閉じる</button></div>');
   const q = s => el.querySelector(s);
   el.querySelectorAll('[data-kk]').forEach(c => c.addEventListener('click', () => {
     const t = q('#kkText');
@@ -90,7 +90,7 @@ function openKikkakeSheet(id, opts){
   };
   q('#kkSave').addEventListener('click', save);
   q('#kkSaveRead').addEventListener('click', () => { save(); if(opts && opts.reading) openReading(); else beginReading(id); });
-  if(opts && opts.start) q('#kkSkip').textContent = '書かずに読み始める';
+  if(opts && opts.start) q('#kkSkip').textContent = '書かずに読書を始める';
   q('#kkSkip').addEventListener('click', () => { closeSheet(); if(opts && opts.reading) openReading(); else if(opts && opts.start) beginReading(id); });
 }
 

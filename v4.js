@@ -188,7 +188,7 @@ function openWorkSheet(bookId, workId, live, opts){
     recordWork(bookId, rec);
     if(live) endSession(); else closeSheet();
     if(rec.kind === 'memo'){
-      if(complete){ setPhase(bookId, 'complete'); showToast('読書メモ、完了です'); }
+      if(complete){ setPhase(bookId, 'complete'); showToast('読書メモを完了にしました'); }
       else if(live) showToast(MEMO_TIME + ' ' + durationText(rec.elapsed) + ' を記録しました');
     } else if(live) showToast('調べもの ' + durationText(rec.elapsed) + ' を記録しました');
     refreshActive(); done();
@@ -198,7 +198,7 @@ function openWorkSheet(bookId, workId, live, opts){
     endSession(); refreshActive();
   });
   if(q('#workDelete')) q('#workDelete').addEventListener('click', () => {
-    if(!confirm('この記録を削除しますか？')) return;
+    if(!confirm(mdText(dateOfMs(old.start)) + '・' + durationText(old.elapsed) + 'の記録を削除しますか？')) return;
     updateBook(bookId, plus => { plus.work = (plus.work || []).filter(w => w.id !== old.id); });
     closeSheet(); refreshActive(); done();
   });
@@ -249,7 +249,7 @@ $('homeBody').addEventListener('click', e => {
   else {
     updateBook(t.dataset.later, plus => { plus.nudgeAfter = addDays(todayStr(), NUDGE_DAYS); });
     renderHome();
-    showToast(NUDGE_DAYS + '日後にまた声をかけます');
+    showToast(NUDGE_DAYS + '日後にまた出します');
   }
 }, true);
 

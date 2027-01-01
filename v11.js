@@ -29,7 +29,7 @@ renderReading = function(){
     (fill ? (k === 'read' ? '読書を始める' : KIND_INFO[k][0] + 'を始める') + '<small>' + KIND_INFO[k][1] + '</small>' : KIND_INFO[k][0] + '<small>' + KIND_INFO[k][1] + '</small>') + '</button>';
   box.classList.add('kind-carry');
   box.innerHTML = btn(main, true) + '<div class="kind-others"><span>ほかの種類で始める</span>' + Object.keys(KIND_INFO).filter(k => k !== main).map(k => btn(k, false)).join('') + '</div>';
-  if(hint) hint.textContent = '前回と同じ種類で、押すとすぐ測り始めます';
+  if(hint) hint.textContent = '押すとすぐ測り始めます';
 };
 const startKindV10 = startKind;
 startKind = function(kind){
@@ -59,9 +59,9 @@ openQuoteSheet = function(bookId){
     const lineLabel = line && line.closest('label');
     if(lineLabel){ lineLabel.hidden = later; if(later) line.value = ''; }
     if(label && label.tagName === 'LABEL') label.textContent = later ? '引用したいセリフ' : 'こういうセリフ（軽いメモ）';
-    body.placeholder = later ? '気になったセリフ（最後の読書記録に使います）' : '「こういうセリフ」と一言で。書き写さなくて大丈夫（2周目以降の読書メモで見返せます）';
+    body.placeholder = later ? '気になったセリフ（最後の読書記録に使います）' : '例：別れの場面のセリフ';
     const hint = el.querySelector('.quote-where-hint');
-    if(hint) hint.textContent = later ? '2周目以降は、ページだけ残せば大丈夫です。' : '1周目は「◯ページの◯行目あたり」と軽いメモだけ。';
+    if(hint) hint.textContent = later ? '' : '';
   };
   const page = el.querySelector('#quotePage');
   const row = page && page.closest('.where-row');

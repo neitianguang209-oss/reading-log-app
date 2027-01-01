@@ -194,7 +194,7 @@ function renderSettings(){
   $('settingsV2').innerHTML =
     '<div class="v2-sec"><h2>テーマ</h2></div><div class="v2-seg">' + seg.map(s => '<button type="button" data-theme-set="' + s[0] + '" class="' + (settings.theme === s[0] ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div>' +
     '<div class="v2-sec"><h2>表示</h2></div><div class="v2-card">' + toggle('showTime', '読書時間') + toggle('showPages', 'ページ数・進み具合') + toggle('frog', 'かえる・読書中のなかま') + toggle('room', 'ホームの部屋の絵') + '<div class="set-line"><span>読書中は画面を暗くする</span><button type="button" class="v2-chip' + (settings.dim !== false ? ' on' : '') + '" data-toggle="dim">' + (settings.dim !== false ? '暗くする' : 'しない') + '</button></div>' +
-    '<div class="set-line"><span>テーマの色（ボタン・本棚・通帳）</span></div><div class="swatches">' + BANK_COLORS.map(c => '<button type="button" data-bank="' + c[0] + '" class="' + (settings.bank === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" aria-label="テーマの色 ' + c[0] + '"></button>').join('') + '</div></div>';
+    '<div class="set-line"><span>テーマの色</span></div><div class="swatches">' + BANK_COLORS.map(c => '<button type="button" data-bank="' + c[0] + '" class="' + (settings.bank === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" aria-label="テーマの色 ' + c[0] + '"></button>').join('') + '</div></div>';
   $('preV2Btn').style.display = localStorage.getItem('reading-log-pre-v2') ? '' : 'none';
 }
 $('settingsV2').addEventListener('click', e => {
@@ -303,12 +303,12 @@ function lastTouched(b){
 function openQuickMenu(){
   const icon = d => '<svg viewBox="0 0 24 24">' + d + '</svg>';
   const target = activeSession ? bookById(activeSession.bookId) : currentReading()[0];
-  const item = (q, d, label, sub) => '<button type="button" class="quick-action" data-q="' + q + '">' + icon(d) + '<span>' + label + '<small>' + sub + '</small></span></button>';
-  const el = openSheet('なにをする？',
-    item('read', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', activeSession ? 'タイマーの画面を開く' : '読む', activeSession && target ? esc(oneLine(target.title)) : 'タイマーで測る') +
-    item('pages', '<path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1ZM12 6v13"/>', '記録する', 'ページ・時間をあとから。直すのもここ') +
-    item('memo', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 'メモを残す', '付箋・引用・思いつき') +
-    item('add', '<path d="M12 5v14M5 12h14"/>', '本を追加', 'バーコード・題名検索'));
+  const item = (q, d, label, sub) => '<button type="button" class="quick-action" data-q="' + q + '">' + icon(d) + '<span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + '<i class="v25-go" aria-hidden="true">›</i></button>';
+  const el = openSheet('追加・記録',
+    item('read', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', activeSession ? '読書中の画面を開く' : '読書を始める', activeSession && target ? esc(oneLine(target.title)) : '') +
+    item('pages', '<path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1ZM12 6v13"/>', 'ページ・時間を記録', '') +
+    item('memo', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 'メモを追加', '') +
+    item('add', '<path d="M12 5v14M5 12h14"/>', '本を追加', ''));
   el.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', () => {
     closeSheet();
     const q = btn.dataset.q;
@@ -372,7 +372,7 @@ function openMemoSheet(opts){
   });
   const del = el.querySelector('#memoDelete');
   if(del) del.addEventListener('click', () => {
-    if(!confirm('このメモを削除しますか？')) return;
+    if(!confirm('「' + oneLine(found.note.body || '').slice(0, 30) + '」を削除しますか？')) return;
     removeNote(found);
     closeSheet();
     refreshActive();
@@ -486,7 +486,7 @@ function renderReading(){
     aside ? 'ちょい読み' + (paused ? '・一時停止中' : '中…') : ready ? '開始前' : paused ? '一時停止中' : '読書中…';
   const kindBtn = (k, label, sub, fill) => '<button type="button" class="v2-btn' + (fill ? ' fill' : '') + '" data-r="kind" data-k="' + k + '">' + label + '<small>' + sub + '</small></button>';
   const buttons = ready
-    ? '<div class="v2-sub kind-hint">何の時間？ 押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '1周目', !memoDone) + kindBtn('memo', '読書ノート', '読み直し・引用', memoDone) + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
+    ? '<div class="v2-sub kind-hint">押すとすぐ測り始めます</div><div class="kind-btns">' + kindBtn('read', '読書', '1周目', !memoDone) + kindBtn('memo', '読書ノート', '読み直し・引用', memoDone) + kindBtn('lookup', '調べもの', '言葉・漢字') + '</div>' + btn('quote', '引用を残す').replace('v2-btn', 'v2-btn wide')
     : lookOnly ? btn('lookup', '再開', false, true) + btn('end', '終える')
     : (paused ? btn('start', '再開', false, true) : btn('pause', '一時停止')) + btn('lookup', '調べる') + btn('quote', '引用') + (memo ? btn('impress', '感想へ') : '') +
       (memo ? '<button type="button" class="v2-btn' + (paused ? '' : ' fill') + ' wide" data-r="end">メモを終える</button>'
@@ -569,7 +569,7 @@ function renderLookup(){
     '<form class="look-form" id="lookForm"><input class="v2-input" id="lookWord" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="言葉・漢字・うろ覚えの説明でも">' +
     '<div class="look-go"><button type="submit" class="v2-btn fill" value="web">Googleで調べる</button><button type="submit" class="v2-btn" value="img">Google画像</button></div></form>' +
     '<div class="look-words" id="lookWords">' + lookWordsHTML(s) + '</div><div class="look-result" id="lookResult">' +
-    '<div class="v2-sub">戻るのを忘れても大丈夫です。アプリを離れると調べものは自動で終わり、読書時間は全部残ります。</div></div>' +
+    '<div class="v2-sub">アプリを離れると調べものは自動で終わり、読書時間は残ります。</div></div>' +
     '<div class="reading-btns">' + (only
       ? '<button type="button" class="v2-btn fill wide" data-r="end">調べものを終える</button>'
       : '<button type="button" class="v2-btn fill wide" data-r="resume">読書の画面に戻る</button>') + '</div>';
@@ -761,9 +761,9 @@ function wordsFrom(text, old, at){
     .map(w => (old || []).find(x => x.w === w) || { w, at });
 }
 function speedPreview(start, end, ms){
-  if(start != null && end != null && end < start) return '今のページが、読み始めたページより前になっています';
+  if(start != null && end != null && end < start) return '終了ページが、開始ページより前になっています';
   const n = sessionPages({ startPage: start, endPage: end });
-  return n ? n + 'ページ・1ページ ' + perPageText(ms / n) : 'ページが分からないときは空のままで大丈夫（あとから入れられます）';
+  return n ? n + 'ページ・1ページ ' + perPageText(ms / n) : 'ページは空のままでも保存できます';
 }
 function pageFieldsHTML(start, end){
   return '<div class="two-col"><div><label class="v2-label">読み始めたページ</label><input class="v2-input" id="endStart" type="number" inputmode="numeric" min="0" value="' + (start == null ? '' : start) + '"></div>' +
@@ -910,7 +910,7 @@ function openSessionSheet(bookId, sessionId, opts){
     finish();
   });
   if(old) q('#sesDelete').addEventListener('click', () => {
-    if(!confirm('この読書の記録を削除しますか？')) return;
+    if(!confirm(mdText(dateOfMs(old.start)) + (readMs(old) ? '・' + durationText(readMs(old)) : '') + (sessionPages(old) ? '・' + sessionPages(old) + 'ページ' : '') + 'の読書の記録を削除しますか？')) return;
     updateBook(bookId, plus => { followPage(plus, old, null); plus.sessions = plus.sessions.filter(x => x.id !== old.id); });
     finish();
   });
@@ -1223,7 +1223,7 @@ function openSoldSheet(bookId){
     showToast('売却を記録しました。手取り ' + signedYen(price - fee - ship));
   });
   if(s) q('soldDelete').addEventListener('click', () => {
-    if(!confirm('この本の売却の記録を消しますか？')) return;
+    if(!confirm('売却の記録（手取り ' + signedYen(s.net) + '）を削除しますか？')) return;
     updateBook(bookId, p => { delete p.sold; });
     closeSheet(); refreshActive();
   });
@@ -1440,8 +1440,8 @@ function moneyEntryHTML(){
       '<button type="button" class="v2-btn small quiet" data-paid-zero="' + esc(b.id) + '">もらった</button>' +
       '<button type="button" class="v2-btn small quiet" data-sold-open="' + esc(b.id) + '">' + (s ? '売却 ' + signedYen(s.net) : '売った') + '</button></div></div>';
   };
-  return '<details class="v2-card money-entry" data-money-box' + (ui.moneyOpen ? ' open' : '') + '><summary>購入金額・売却を入れる<small>' + (todo.length ? '購入金額がまだ ' + todo.length + '冊' : 'ぜんぶ入っています') + '</small></summary>' +
-    '<div class="v2-sub" style="margin:8px 0">金額を入れて欄の外を押すと保存されます。分からない本は空のままで大丈夫です。</div>' +
+  return '<details class="v2-card money-entry" data-money-box' + (ui.moneyOpen ? ' open' : '') + '><summary>購入金額・売却を入れる<small>' + (todo.length ? '購入金額がまだ ' + todo.length + '冊' : '') + '</small></summary>' +
+    '<div class="v2-sub" style="margin:8px 0">金額を入れて欄の外を押すと保存されます。分からない本は空のままにできます。</div>' +
     (shown.length ? shown.map(row).join('') : '<div class="v2-sub">入れる本はありません。</div>') +
     (rest > 0 ? '<button type="button" class="v2-link" data-money-more style="width:100%">もっと見る（あと' + rest + '冊）</button>' : '') +
     '<button type="button" class="v2-link" data-money-all style="width:100%">' + (ui.moneyAll ? '未入力の本だけ見る' : '入力済みの本も見る') + '</button></details>';
@@ -1545,10 +1545,11 @@ function v2DetailTop(b){
   const fold = (title, note, body) => '<details class="d-fold" data-fold="' + title + '"' + (ui.folds && ui.folds[title] ? ' open' : '') + '><summary><span>' + title + '</span><small>' + note + '</small></summary>' + body + '</details>';
   $('detailReadBtn').textContent = activeSession && activeSession.bookId === b.id ? '読書中を開く' : '読む';
   let html = '<div class="info-card d-stats">' + phaseDetailHTML(b) +
-    '<div class="v2-row d-quick"><button type="button" class="v2-btn" data-d="quick">記録する</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>';
+    '<div class="v2-row d-quick"><button type="button" class="v2-btn" data-d="quick">ページ・時間を記録</button>' + (b.status !== 'done' ? '<button type="button" class="v2-btn quiet" data-d="done">読了にする</button>' : '') + '</div>';
   if(settings.showPages){
     const cur = b.status === 'done' ? 0 : currentPageOf(b);
-    html += progressHTML(b) + line('ページ', 'pages', cur || p.totalPages ? esc((cur ? cur + ' / ' : '全 ') + (p.totalPages || '?') + 'ページ') : '', '記録する');
+    const g = b.status === 'done' ? null : progressOf(b);
+    html += (g ? progressHTML(b) : '') + line('ページ', 'pages', cur ? esc(cur + 'ページまで' + (g ? '・' + g.pct + '%' : '')) : '', '記録する');
   }
   const speed = speedOf(sessions);
   let read = '';
@@ -1573,8 +1574,8 @@ function v2DetailTop(b){
   read += '<button type="button" class="v2-link" data-d="addSession">＋ 読書の記録を手で足す</button>' + workDetailHTML(b);
   html += fold('読書の記録', sessions.length ? sessions.length + '回' + (settings.showTime && time ? '・' + durationText(time) : '') : 'まだありません', read);
   const sold = soldOf(b);
-  html += fold('お金', p.price ? '定価 ' + yen(p.price) : '定価は未登録',
-    line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc([PRICE_SOURCE_LABEL[p.priceSource], b.status === 'done' ? '資産に反映' : ''].filter(Boolean).join('・')) + '</span>' : '', '登録する') +
+  html += fold('お金', p.price ? '定価 ' + yen(p.price) : '定価が未登録',
+    line('定価', 'price', p.price ? '<span class="num">' + yen(p.price) + '</span><span class="v2-sub">　' + esc(PRICE_SOURCE_LABEL[p.priceSource] || '') + '</span>' : '', '登録する') +
     line('購入金額', 'paid', hasPaid(b) ? '<span class="num">' + yen(p.paid) + '</span>' : '', '分かれば入れる') +
     line('売却', 'sold', sold ? '手取り <span class="num">' + signedYen(sold.net) + '</span><span class="v2-sub sold-detail">販売' + num(sold.price) + '円−手数料' + num(sold.fee) + '円−送料' + num(sold.ship) + '円</span>' : '', '売れたら記録する'));
   html += '</div>' + seriesDetailHTML(b);
@@ -1620,7 +1621,7 @@ function v2ShelfFilter(b){
   if(shelfYear && !(b.status === 'done' && (b.endDate || '').startsWith(shelfYear))) return false;
   return true;
 }
-const v2ShelfNarrowed = () => !!(shelfAuthor || shelfRating || shelfYear);
+const v2ShelfNarrowed = () => !!(shelfAuthor || shelfRating || shelfYear || (typeof shelfNoMemo !== 'undefined' && shelfNoMemo));
 const RATING_STEPS = [[5, '★5'], [4.5, '★4.5以上'], [4, '★4以上'], [3.5, '★3.5以上'], [3, '★3以上']];
 const labelIn = (list, value) => (list.find(o => o[0] === value) || ['', ''])[1];
 // 絞り込みの画面で選ぶ条件

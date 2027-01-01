@@ -94,7 +94,7 @@ async function fillAi(word){
   const box = $('aiLook');
   if(!box || box.dataset.word !== word || box.dataset.busy) return;
   box.dataset.busy = '1';
-  box.innerHTML = '<div class="lk-loading"><i></i><i></i><i></i><span>AIが調べています…</span></div>';
+  box.innerHTML = skelHTML('look', 'AIが調べています…');
   const show = html => { const el = $('aiLook'); if(el && el.dataset.word === word){ delete el.dataset.busy; el.innerHTML = html; } };
   try{ show(aiCardHTML(word, await askAiWord(word))); }
   catch(e){
@@ -179,7 +179,7 @@ function bookTimeHTML(){
   const list = doneList().filter(b => range.from === '' || (b.endDate >= range.from && b.endDate <= range.to))
     .sort((a, c) => String(c.endDate || '').localeCompare(String(a.endDate || '')))
     .map(b => ({ b, t: bookTime(b) })).filter(x => x.t);
-  const head = '<div class="v2-sec"><h2>1冊ごとの読了タイム</h2></div>';
+  const head = '<div class="v2-sec"><h2>1冊の読了時間</h2></div>';
   if(!list.length) return head + '<div class="v2-card v2-empty">読書タイマーで測った本を読み終えると、何時間で読んだかがここに出ます。</div>';
   const known = list.filter(x => x.t.time), paced = list.filter(x => x.t.perPage);
   const avg = known.length ? known.reduce((n, x) => n + x.t.time, 0) / known.length : 0;
@@ -205,7 +205,7 @@ renderDetailBody = function(b){
   body.querySelectorAll('.bt-detail').forEach(x => x.remove());
   const t = b && b.status === 'done' && settings.showTime ? bookTime(b) : null;
   if(t){
-    const html = '<div class="v2-card bt-detail"><div class="bt-main">この本は' + bookTimeLine(b, t) + '</div><small>' + esc(bookTimeSub(b, t)) + '</small></div>';
+    const html = '<div class="v2-card bt-detail"><div class="bt-main">' + bookTimeLine(b, t) + '</div><small>' + esc(bookTimeSub(b, t)) + '</small></div>';
     const total = body.querySelector('.v14-total');
     if(total) total.insertAdjacentHTML('beforebegin', html); else body.insertAdjacentHTML('afterbegin', html);
   }

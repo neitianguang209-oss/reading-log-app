@@ -1399,6 +1399,7 @@
 <link rel="stylesheet" href="v22.css">
 <link rel="stylesheet" href="v23.css">
 <link rel="stylesheet" href="v24.css">
+<link rel="stylesheet" href="v25.css">
 <script>
   /* 画面が出る前にテーマを決める（白く光らないように） */
   (function(){
@@ -1420,10 +1421,22 @@
         止まって見えないよう、HTML/CSSだけで最初から表示する）
   ===================================================== -->
   <div class="app-screen active" id="screenLoading">
-    <div class="loading-screen" id="loadingScreenInner">
-      <div class="spinner"></div>
-      <p class="loading-text" id="loadingText">読み込んでいます…</p>
-    </div>
+    <!-- ホームと同じ形の枠（読書中の冊数は前に開いたときの数） -->
+    <div class="v2-page v25-boot" role="status" aria-label="読み込んでいます"></div>
+    <script>
+    (function(){
+      var n = 1, room = true, hs = [];
+      try{ var v = localStorage.getItem('reading-log-home-n'); if(v !== null){ v = v.split('|'); n = Math.min(8, Number(v[0]) || 0); hs = (v[1] || '').split(',').map(Number); } var s = JSON.parse(localStorage.getItem('reading-log-settings') || '{}'); room = s.room !== false; }catch(e){}
+      var bar = function(w, h){ return '<i style="width:' + w + '%;height:' + h + 'px"></i>'; };
+      var tall = function(i){ return hs[i] ? ' style="box-sizing:border-box;height:' + hs[i] + 'px"' : ''; };
+      var row = '<div class="also-row"@@><span class="v2-cover"></span><span class="t">' + bar(86, 15) + bar(100, 6) + bar(48, 11) + '</span><i class="b"></i><i class="b"></i></div>';
+      var rows = ''; for(var k = 1; k < n; k++) rows += row.replace('@@', tall(k));
+      document.querySelector('.v25-boot').innerHTML = '<div class="v25-skel">' + (room ? '<div class="v25-boot-room"></div>' : '') +
+        '<div class="v2-head home-head"><h1>読書中の本</h1></div>' +
+        '<div class="v2-card home-now-card"' + tall(0) + '>' + (n ? '<div class="home-now"><span class="v2-cover"></span><span class="home-now-info">' + bar(70, 20) + bar(40, 13) + bar(80, 13) + bar(100, 6) + bar(54, 12) + '</span></div><div class="home-actions"><i class="b"></i><i class="b"></i></div>' : bar(70, 14)) + '</div>' +
+        (rows ? '<div class="v2-card home-also">' + rows + '</div>' : '') + '</div>';
+    })();
+    </script>
   </div>
 
   <!-- =====================================================
@@ -1435,7 +1448,7 @@
       <h1>同期をはじめる</h1>
     </div>
     <div class="form" style="padding-top:22px;">
-      <p class="cover-hint" style="margin-bottom:20px;">家計簿・就活アプリと同じ合言葉を入れると、記録がクラウドに保存され、他の端末と自動でそろいます。この端末では1回だけで大丈夫です。</p>
+      <p class="cover-hint" style="margin-bottom:20px;">家計簿・就活アプリと同じ合言葉を入れると、記録がクラウドに保存され、他の端末と自動でそろいます。この端末で入れるのは1回だけです。</p>
 
       <label class="field-label first">合言葉</label>
       <input type="password" id="authPassInput" placeholder="合言葉（リンクを貼ってもOK）" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -1486,7 +1499,7 @@
       <div class="filter-tabs" id="filterTabs">
         <div class="filter-chip" data-status="done">読了</div>
         <div class="filter-chip" data-status="reading">読書中</div>
-        <div class="filter-chip" data-status="stay">ステイ</div>
+        <div class="filter-chip" data-status="stay">ひと休み</div>
         <div class="filter-chip" data-status="tsundoku">積読</div>
       </div>
       <div class="shelf-more" id="shelfMoreBox"></div>
@@ -1734,7 +1747,7 @@
         <div class="tag-input-wrap" style="gap:8px;">
           <input type="text" id="newMajorInput" placeholder="新しい大分類を追加（例：小説）" style="flex:1;">
         </div>
-        <p class="field-note">タップして選択します。もう一度タップすると選択解除できます。<br>線引き：知識やしくみを学ぶ本は教養、手法・ノウハウが中心ならビジネス・実用、考え方・習慣が中心なら自己啓発。</p>
+        <p class="field-note">線引き：知識やしくみを学ぶ本は教養、手法・ノウハウが中心ならビジネス・実用、考え方・習慣が中心なら自己啓発。</p>
 
         <div class="field-label-row genre-label-row">
           <label class="field-label" id="minorFieldLabel">小分類<span class="opt">任意・複数選択可</span></label>
@@ -1784,14 +1797,13 @@
 
       <!-- ステータス -->
       <div class="section">
-        <div class="section-label"><span class="txt">ステータス</span><span class="sub">タップで切替</span></div>
+        <div class="section-label"><span class="txt">状態</span></div>
         <div class="status-row" id="statusRow">
           <div class="status-chip" data-status="reading">読書中</div>
           <div class="status-chip" data-status="done">読了</div>
-          <div class="status-chip" data-status="stay">ステイ</div>
+          <div class="status-chip" data-status="stay">ひと休み</div>
           <div class="status-chip" data-status="tsundoku">積読</div>
         </div>
-        <p class="field-note">ステイは、読み始めたけれど今はひと休みしている本。積読は、買った・借りたけれどまだ読み始めていない本です。</p>
       </div>
 
       <hr class="divider">
@@ -1898,7 +1910,7 @@
           <div class="stars" id="stars"></div>
           <span class="rating-label" id="ratingLabel">0.0</span>
         </div>
-        <p class="rating-hint">星の左半分／右半分をタップして0.5刻みで評価。同じ位置を再タップすると取り消せます。</p>
+        <p class="rating-hint">星の左半分で0.5。同じ位置をもう一度押すと取り消し。</p>
         </div>
         <p class="field-note" id="ratingOffNote" hidden>評価は読了した本につけます（今は未評価）。</p>
 
@@ -2008,7 +2020,7 @@
       <button class="cap-icon-btn" id="scCloseBtn" type="button" aria-label="閉じる">
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
-      <span class="sc-hint" id="scHint">表紙をタップすると、写真だけを大きく</span>
+      <span class="sc-hint" id="scHint"></span>
       <button class="sc-share" id="scShareBtn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 11.5v7.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7.5"/></svg>
         共有
@@ -2454,7 +2466,7 @@
 
   // 表紙画像が無いときの無地の表紙。古い布張りの本のような、くすんだ色だけにする
   const palette = ['#D6806A','#6296BF','#5DA886','#D29A45','#9C82C2','#CC6F8F'];
-  const statusLabelMap = {reading:'読書中', done:'読了', stay:'ステイ', tsundoku:'積読'};
+  const statusLabelMap = {reading:'読書中', done:'読了', stay:'ひと休み', tsundoku:'積読'};
   const statusColorMap = {reading:'#DF7B73', done:'#66BA84', stay:'#D4AA3C', tsundoku:'#9A968F'};
 
   /* ---------- 積読・ステイの保存形式 ----------
@@ -3036,7 +3048,7 @@
       const days = b.startDate ? Math.max(1, Math.round((dateToTime(todayStr()) - dateToTime(b.startDate)) / 86400000) + 1) : 0;
       stateHTML = '<div class="book-state-mini">' + (days ? days + '日目' : '読書中') + '</div>';
     } else if(b.status === 'stay'){
-      stateHTML = '<div class="book-state-mini">ステイ</div>';
+      stateHTML = '<div class="book-state-mini">ひと休み</div>';
     } else if(b.status === 'tsundoku'){
       stateHTML = '<div class="book-state-mini">積読</div>';
     } else if(typeof phaseOf === 'function' && phaseOf(b) && phaseOf(b) !== 'complete'){
@@ -3697,7 +3709,7 @@
       if(overlap){
         h += '<p class="ai-find-note">上の候補のうち ' + overlap + '件も AI が選びました（「AI」の印）。</p>';
       } else if(!aiItems.length){
-        h += '<p class="phrase-empty">AI でも見つけられませんでした。覚えている別の部分で試してみてください。</p>';
+        h += '<p class="phrase-empty">AI でも見つけられませんでした。覚えている別の部分でも探せます。</p>';
       }
       if(ai.cut) h += '<p class="ai-find-note">文章が多いので、引用・気づきを優先して一部だけを AI に渡しました。</p>';
       return h + '</div>';
@@ -3930,7 +3942,7 @@
     }
     if(filtered.length === 0){
       const msg = books.length === 0
-        ? 'まだ本が登録されていません。<br>下の「＋」から追加しましょう。'
+        ? '本がまだありません。<br>下の「＋」→「本を追加」から登録できます。'
         : isSearching
           ? '一致する本が見つかりません。<br>タイトル・著者のほか、感想や付箋メモの文章も探しています。'
           : 'この条件の本はありません。';
@@ -4142,7 +4154,7 @@
       .map(b => ({ book: b, days: Math.round((dateToTime(b.endDate) - dateToTime(b.startDate)) / 86400000) + 1 }))
       .sort((a, b) => a.days - b.days);
     if(spans.length === 0){
-      return '<div class="stat-card"><div class="stat-label">読むペース</div>' +
+      return '<div class="stat-card"><div class="stat-label">1冊を読み終える日数</div>' +
         '<p class="stat-empty">まだ計算できません<span>読み始めた日と読み終わった日の両方が入ると出ます</span></p></div>';
     }
     const avg = spans.reduce((a, x) => a + x.days, 0) / spans.length;
@@ -4152,8 +4164,8 @@
         '<span class="sl-main">' + item.days + '日</span>' +
         '<span class="sl-sub">' + escapeHTML((item.book.title || '').replace(/\n/g, ' ')) + '</span>' +
       '</div>';
-    return '<div class="stat-card"><div class="stat-label">読むペース</div>' +
-      '<div class="stat-value"><span class="stat-num">' + avg.toFixed(1) + '</span> <span class="stat-unit">日で1冊</span></div>' +
+    return '<div class="stat-card"><div class="stat-label">1冊を読み終える日数</div>' +
+      '<div class="stat-value"><span class="stat-num">' + avg.toFixed(1) + '</span> <span class="stat-unit">日</span></div>' +
       '<div class="col-note">' + spans.length + '冊の平均（日付が入っている本だけ）</div>' +
       line('いちばん早い', spans[0]) +
       (spans.length > 1 ? line('いちばん長い', spans[spans.length - 1]) : '') +
@@ -4186,11 +4198,11 @@
   function buildRecallCard(){
     const picked = pickRandomMemo();
     if(!picked){
-      return '<div class="stat-card"><div class="stat-label">ふりかえり</div>' +
+      return '<div class="stat-card"><div class="stat-label">過去の付箋</div>' +
         '<p class="stat-empty">まだ付箋メモがありません<span>気になった箇所を書き残すと、ここに引いて思い出せます</span></p></div>';
     }
     const { book, memo } = picked;
-    return '<div class="stat-card"><div class="stat-label">ふりかえり</div>' +
+    return '<div class="stat-card"><div class="stat-label">過去の付箋</div>' +
       '<div class="recall" data-open-book="' + escapeHTML(book.id) + '">' +
         (memo.quote ? '<div class="recall-quote">' + escapeHTML(memo.quote).replace(/\n/g, '<br>') + '</div>' : '') +
         (memo.insight ? '<div class="recall-insight">' + escapeHTML(memo.insight).replace(/\n/g, '<br>') + '</div>' : '') +
@@ -4380,7 +4392,7 @@
   }
   // 本棚全体の状況（年や期間に関係なく、今の冊数）
   function buildShelfStatusRow(){
-    const cols = [['読書中', 'reading'], ['ステイ', 'stay'], ['積読', 'tsundoku'], ['読了', 'done']];
+    const cols = [['読書中', 'reading'], ['ひと休み', 'stay'], ['積読', 'tsundoku'], ['読了', 'done']];
     const tsundoku = books.filter(b => b.status === 'tsundoku' && b.createdAt)
       .sort((a, b) => a.createdAt - b.createdAt)[0];
     let note = '';
@@ -5107,7 +5119,7 @@
       html += '</div>';
     }
     if(html.length === baseLength){
-      html += '<div class="empty-state">まだ詳しい記録がありません。<br>編集してメモを追加しましょう。</div>';
+      html += '<div class="empty-state">感想・付箋はまだありません。</div>';
     }
     el.innerHTML = html;
 
@@ -6164,7 +6176,7 @@
   titleInputEl.addEventListener('input', autoResizeTitle);
   /* 同じ本をもう一度登録しようとしていたら教える（読み終えた本を
      また買ってしまう・二重に記録する、を防ぐ） */
-  const STATUS_TEXT = { done: '読了', reading: '読書中', stay: 'ステイ', tsundoku: '積読' };
+  const STATUS_TEXT = { done: '読了', reading: '読書中', stay: 'ひと休み', tsundoku: '積読' };
   function checkDuplicateTitle(){
     const box = document.getElementById('duplicateWarning');
     const text = document.getElementById('duplicateWarningText');
@@ -6468,7 +6480,7 @@
   function startAutosaveSession(){
     clearTimeout(autosaveTimer);
     lastAutosavedJSON = JSON.stringify(collectFormData());
-    showAutosaveStatus('自動保存オン', true);
+    showAutosaveStatus('', true);
   }
   function scheduleAutosave(){
     if(!formIsOpen()) return;
@@ -6495,7 +6507,7 @@
     commitFormData(data);
     lastAutosavedJSON = json;
     const now = new Date();
-    showAutosaveStatus('✓ ' + now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0') + ' 自動保存済み', true, true);
+    showAutosaveStatus('✓ ' + now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0') + ' 保存済み', true, true);
   }
   (function(){
     const formEl = document.getElementById('screenForm');
@@ -6884,10 +6896,10 @@
     renderCategoryEditList();
     renderMinorChips();
   }
-  function renameMajor(id){
+  async function renameMajor(id){
     const major = findMajor(id);
     if(!major) return;
-    const next = prompt('大分類の名前を変更', major.label);
+    const next = await askHere(document.getElementById('categoryEditList').querySelector('[data-rename-major="' + id + '"]'), { text: '新しい名前', input: { type: 'text', value: major.label }, buttons: [{ label: 'やめる', value: null }, { label: '名前を変える', value: 'ok', kind: 'fill' }] });
     if(next === null) return;
     const trimmed = next.trim();
     if(!trimmed) return;
@@ -8256,7 +8268,7 @@
       scheduleAutosave();
       return;
     }
-    if(before.trim() && manual && formSynopsisSource() === 'manual' && !confirm('いまのあらすじを、見つかった紹介文に置き換えますか？\n\n' + r.text.slice(0, 120) + (r.text.length > 120 ? '…' : ''))){
+    if(before.trim() && manual && formSynopsisSource() === 'manual' && !await askHere(btn, { text: 'いまのあらすじを、見つかった紹介文に置き換えますか？\n\n' + r.text.slice(0, 120) + (r.text.length > 120 ? '…' : ''), buttons: [{ label: 'そのままにする', value: false }, { label: '置き換える', value: true, kind: 'fill' }] })){
       updateSynopsisNote();
       return;
     }
@@ -8703,7 +8715,7 @@
   async function searchByTitle(query){
     const token = lookupToken;
     lookupResults = [];
-    lookupList.innerHTML = '<div class="modal-empty">検索しています…</div>';
+    lookupList.innerHTML = skelHTML('search', '検索しています…');
     lookupOverlay.classList.add('show');
     let books = [];
     try{
@@ -10222,6 +10234,7 @@
 <script src="v22.js"></script>
 <script src="v23.js"></script>
 <script src="v24.js"></script>
+<script src="v25.js"></script>
 
 </body>
 </html>

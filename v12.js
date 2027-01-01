@@ -53,15 +53,12 @@ function v12OneBookPicker(root){
     sel.dataset.v12 = '1';
     if(!chips.querySelector('[data-b="' + CSS.escape(sel.value) + '"]')) return;   // チップに無い本を開いたときは選択欄を見せる
     sel.classList.add('v12-hide');
-    const sample = chips.querySelector('[data-b]');
     const more = document.createElement('button');
     more.type = 'button';
-    more.className = sample.className.replace(/on/, '').trim() + ' v12-more';
+    more.className = 'v2-chip v12-more';
     more.textContent = 'ほかの本…';
     more.addEventListener('click', e => {
       e.stopPropagation();
-      sel.classList.remove('v12-hide');
-      more.remove();
       try{ sel.showPicker ? sel.showPicker() : sel.focus(); }catch(_){ sel.focus(); }
     });
     chips.appendChild(more);
@@ -83,12 +80,12 @@ function v12UnifyPages(root){
     en.dataset.v12 = '1';
     const two = st.closest('.two-col');
     if(!two) return;
-    const lab = (input, main, note) => {
+    const lab = (input, main) => {
       const l = input.parentNode.querySelector('label.v2-label');
-      if(l) l.innerHTML = main + '<small class="page-note">' + note + '</small>';
+      if(l) l.textContent = main;
     };
-    lab(st, '前回までのページ', '開始位置');
-    lab(en, '今のページ', '終了位置');
+    lab(st, '開始ページ');
+    lab(en, '終了ページ');
     // ＋ボタンは「今のページ」に足す（読んだ量の欄に付いていたものも付け替える）
     const steps = Array.from(root.querySelectorAll('.page-steps')).filter(r => r.querySelector('[data-step-for="' + set.end + '"], [data-step-for="' + set.count + '"], [data-end-for="' + set.end + '"], [data-end-for="' + set.count + '"]'));
     steps.forEach(r => r.querySelectorAll('[data-step-for="' + set.count + '"]').forEach(b => { b.dataset.stepFor = set.end; }));
@@ -98,7 +95,7 @@ function v12UnifyPages(root){
     const cnt = root.querySelector('#' + set.count);
     if(cnt){
       const cl = cnt.previousElementSibling && cnt.previousElementSibling.tagName === 'LABEL' ? cnt.previousElementSibling : null;
-      if(cl){ cl.innerHTML = '読んだページ数<small class="page-note">今回読んだ量（自動で出ます。打ってもOK）</small>'; at.after(cl); at = cl; }
+      if(cl){ cl.innerHTML = '読んだページ数'; at.after(cl); at = cl; }
       at.after(cnt); at = cnt;
     }
     // 空の「今のページ」に＋を押したときは開始位置から数える

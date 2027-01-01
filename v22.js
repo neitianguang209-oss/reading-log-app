@@ -184,10 +184,10 @@ function drawNewList(){
   box.innerHTML = list.length ? list.map(x => '<div class="v22-new"><div class="v2-cover">' + (x.cover ? '<img src="' + esc(x.cover) + '" alt="" loading="lazy">' : '<b style="color:var(--ink-faint)">' + esc(x.title[0] || '') + '</b>') + '</div><div class="t">' +
     '<small class="' + (x.day > todayStr().slice(0, x.day.length) ? 'soon' : '') + '">' + dayLabel(x.day) + '・' + x.kind + (x.many ? '・何人かの作品集' : '') + '</small><b>' + esc(x.title) + '</b><span>' + esc(x.author) + (x.publisher ? '・' + esc(x.publisher) : '') + '</span>' +
     '<div class="v22-acts"><button type="button" class="v2-btn small" data-new-add="' + esc(x.key) + '">積読に入れる</button><a class="v2-btn small quiet" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(x.title + ' ' + x.author) + '">くわしく</a><button type="button" class="v2-link" data-new-hide="' + esc(x.key) + '">消す</button></div></div></div>').join('')
-    : '<div class="v2-sub" style="padding:14px 0">' + (newBusy ? 'もう少しお待ちください。' : 'この4か月に出た本・これから出る本は見つかっていません。') + '</div>';
+    : newBusy ? skelHTML('new', '') : '<div class="v2-sub" style="padding:14px 0">この4か月に出た本・これから出る本は見つかっていません。</div>';
 }
 function openNewBooks(){
-  const el = openSheet('新刊のお知らせ', '<div class="v2-sub">好きな著者の、この4か月とこれからの本です。4日おきに自動で調べます。</div><div class="v2-sub" id="newProg"></div><div id="newList"></div>' +
+  const el = openSheet('新刊を見る', '<div class="v2-sub">好きな著者の、この4か月とこれからの本です。4日おきに自動で調べます。</div><div class="v2-sub" id="newProg"></div><div id="newList"></div>' +
     '<details class="v21-fold"><summary>お知らせする著者（' + followed().length + '人）</summary><div class="v2-chips" id="newWho">' +
     followable().slice(0, 60).map(x => '<button type="button" class="v2-chip' + (isFollowed(x) ? ' on' : '') + '" data-who="' + esc(x.name) + '">' + esc(x.name) + '</button>').join('') + '</div><div class="v2-sub" style="margin-top:8px">最初は、★4以上の本か2冊以上ある著者です。20人まで。</div></details>' +
     '<button type="button" class="v2-btn" id="newCheck" style="width:100%;margin-top:14px">いま調べる</button>');

@@ -54,7 +54,7 @@ setPick = function(f){ setPickV19(f); if('nomemo' in f) shelfNoMemo = f.nomemo; 
 const pickedListV19 = pickedList;
 pickedList = function(){
   const out = pickedListV19();
-  if(shelfNoMemo) out.push(['付箋なし', { nomemo: false }]);
+  if(shelfNoMemo) out.push(['付箋がない本', { nomemo: false }]);
   return out;
 };
 const resetShelfFiltersV19 = resetShelfFilters;
@@ -197,7 +197,7 @@ renderList = function(){
   }
   const list = sortBooks(books.filter(bookPassesFilters));
   if(list.length) drawShelves(list);
-  else if(!books.length) wrap.innerHTML = '<div class="empty-state">まだ本が登録されていません。<br>下の「＋」から追加しましょう。</div>';
+  else if(!books.length) wrap.innerHTML = '<div class="empty-state">本がまだありません。<br>下の「＋」→「本を追加」から登録できます。</div>';
 };
 
 // 状態の切り替えは常に出す

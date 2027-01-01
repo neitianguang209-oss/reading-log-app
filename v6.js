@@ -196,7 +196,7 @@ function openFixBook(bookId, date){
   if(!b) return;
   const day = date || lastRecordDay(b);
   const r = dayRecords(b, day);
-  const row = (key, label, sub) => '<button type="button" class="fix-row" data-fix-row="' + esc(key) + '"><span><b>' + label + '</b><small>' + esc(sub) + '</small></span><em>直す</em></button>';
+  const row = (key, label, sub) => '<button type="button" class="fix-row" data-fix-row="' + esc(key) + '"><span><b>' + label + '</b><small>' + esc(sub) + '</small></span><span class="v25-go" aria-hidden="true">›</span></button>';
   const cut = s => { const t = oneLine(s); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
   const rows = r.sessions.map(s => {
     const n = sessionPages(s), ms = readMs(s);
@@ -256,7 +256,8 @@ function openTextRecord(bookId, listKey, index, title, fields, back){
     showToast('保存しました');
   }));
   el.querySelector('#txDelete').addEventListener('click', () => {
-    if(confirm('この記録を削除しますか？')) commit(list => list.splice(index, 1));
+    const text = oneLine(el.querySelector('textarea') ? el.querySelector('textarea').defaultValue : '').slice(0, 30);
+    if(confirm(text ? '「' + text + '」を削除しますか？' : 'この記録を削除しますか？')) commit(list => list.splice(index, 1));
   });
 }
 const openStickyEdit = (bookId, i, back) => openTextRecord(bookId, 'memos', i, '付箋を直す', [['date', '日付', 'date'], ['page', 'ページ', 'number'], ['quote', '引用', 'textarea'], ['insight', 'ひとことメモ', 'textarea']], back);

@@ -36,8 +36,8 @@ function authorHTML(done){
   const rows = Array.from(m).filter(r => r[1].length >= 2 || r[1].some(b => inPeriod.has(b.id)))
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ja'));
   if(!rows.length) return '';
-  const row = r => '<button type="button" class="author-row" data-author="' + esc(r[0]) + '"><span>' + esc(r[0]) + '</span><b class="num">' + r[1].length + '冊 ›</b></button>';
-  return '<div class="v2-sec"><h2>著者でたどる</h2></div><div class="v2-card">' + rows.slice(0, 6).map(row).join('') +
+  const row = r => '<button type="button" class="author-row" data-author="' + esc(r[0]) + '"><span>' + esc(r[0]) + '</span><b class="num">' + r[1].length + '冊</b><i class="v25-go" aria-hidden="true">›</i></button>';
+  return '<div class="v2-sec"><h2>著者別の冊数</h2></div><div class="v2-card">' + rows.slice(0, 6).map(row).join('') +
     (rows.length > 6 ? '<details><summary class="v2-link">ほかの著者（' + (rows.length - 6) + '人）</summary>' + rows.slice(6).map(row).join('') + '</details>' : '') + '</div>';
 }
 
@@ -201,8 +201,7 @@ function calendarHTML(){
   cells += '<div class="cal-cell"></div>'.repeat((7 - (first.getDay() + days) % 7) % 7);
   return '<div class="v2-nav"><button type="button" data-cal="-1" aria-label="前の月">‹</button><b>' + y + '年' + m + '月</b><button type="button" data-cal="1" aria-label="次の月"' + (ui.calMonth >= todayStr().slice(0, 7) ? ' disabled' : '') + '>›</button></div>' +
     '<div class="cal2">' + coverRules(used) + '<div class="cal-dow">' + ['日', '月', '火', '水', '木', '金', '土'].map(d => '<div>' + d + '</div>').join('') + '</div><div class="cal-grid">' + cells + '</div></div>' +
-    '<button type="button" class="v2-btn cal-fix" data-fix>記録する（過去の分も）</button>' +
-    '<div class="v2-sub" style="text-align:center;margin-top:6px">日付を押しても、その日の記録を直せます。</div>';
+    '<button type="button" class="v2-btn cal-fix" data-fix>記録する（過去の分も）</button>';
 }
 // 日を押すと、そこまでに読み終わった本の表紙を新しい順に並べる。表紙を押すと本の画面へ
 function openCalDay(date){
@@ -264,8 +263,8 @@ function emotionHTML(range){
     const t = tally(list);
     return '<div class="emo-line book" data-open="' + esc(list[0].book.id) + '"><span class="l">' + esc(oneLine(list[0].book.title)) + '</span>' + emoBar(t) + '<span class="v">' + esc(t[0][0]) + ' <span class="num">' + t[0][1] + '</span></span></div>';
   });
-  return '<div class="v2-sec"><h2>感じ方の傾向</h2><span class="v2-sub">' + inRange.length + '件</span></div><div class="v2-card">' +
-    (rows.length ? '<div class="emo-head">' + word + 'は「' + esc(rows[0][0]) + '」がいちばん多い' + (ui.period === 'month' ? '月' : ui.period === 'year' ? '年' : '') + 'です</div>' +
+  return '<div class="v2-sec"><h2>感情タグの内訳</h2><span class="v2-sub">' + inRange.length + '件</span></div><div class="v2-card">' +
+    (rows.length ? '<div class="emo-head">' + 'いちばん多いのは「' + esc(rows[0][0]) + '」</div>' +
       rows.map(r => '<div class="hbar"><span><i class="emo-dot" style="background:' + emoColor(r[0]) + '"></i>' + esc(r[0]) + '</span><span class="tr"><i style="width:' + Math.round(r[1] / max * 100) + '%;display:block;background:' + emoColor(r[0]) + '"></i></span><span class="val num">' + r[1] + '</span></div>').join('')
       : '<div class="v2-empty">' + word + 'の感情タグはまだありません</div>') +
     (months.length ? '<div class="v2-label">月ごと</div>' + months.join('') : '') +
@@ -522,10 +521,10 @@ function renderSeriesRows(){
   $('seriesVolRow').innerHTML = vols.map(v => pickChip('data-vol-pick', v, volText(v), v === formSeriesVol)).join('') + '<button type="button" class="v2-chip" data-vol-other>ほかの巻</button>';
   $('seriesSetRow').innerHTML = '<button type="button" class="v2-btn small" data-set="上,下">上下の2冊をまとめて登録</button><button type="button" class="v2-btn small" data-set="上,中,下">上中下の3冊</button><button type="button" class="v2-btn small" data-set="n">続き物を冊数で</button>';
 }
-$('seriesVolRow').addEventListener('click', e => {
+$('seriesVolRow').addEventListener('click', async e => {
   const t = e.target.closest('button'); if(!t) return;
   if(t.hasAttribute('data-vol-other')){
-    const v = parseInt(prompt('何巻ですか？（数字）') || '', 10);
+    const v = parseInt(await askHere(t, { text: '何巻か、数字で入れてください', input: { type: 'number', min: 1 }, buttons: [{ label: 'やめる', value: null }, { label: 'この巻にする', value: 'ok', kind: 'fill' }] }) || '', 10);
     if(!(v > 0)) return;
     formSeriesVol = String(v);
   } else formSeriesVol = formSeriesVol === t.dataset.volPick ? '' : t.dataset.volPick;
@@ -537,21 +536,23 @@ $('seriesVolRow').addEventListener('click', e => {
   scheduleAutosave();
 });
 // まとめて登録：1冊目はいま書いている記録、残りは同じ著者・分類の「積読」として作る
-$('seriesSetRow').addEventListener('click', e => {
+$('seriesSetRow').addEventListener('click', async e => {
   const t = e.target.closest('[data-set]'); if(!t) return;
   const title = oneLine($('titleInput').value).trim();
   if(!title){ showToast('先にタイトルを入れてください'); $('titleInput').focus(); return; }
   let vols = t.dataset.set.split(',');
   if(t.dataset.set === 'n'){
-    const n = parseInt(prompt('全部で何冊ですか？（2〜30）') || '', 10);
-    if(!(n >= 2 && n <= 30)) return;
+    const typed = await askHere(t, { text: '全部で何冊か、数字で入れてください（2〜30）', input: { type: 'number', min: 2, max: 30 }, buttons: [{ label: 'やめる', value: null }, { label: '次へ', value: 'ok', kind: 'fill' }] });
+    if(typed === null) return;
+    const n = parseInt(typed || '', 10);
+    if(!(n >= 2 && n <= 30)){ showToast('2〜30の数字を入れてください'); return; }
     vols = Array.from({ length: n }, (_, i) => String(i + 1));
   }
   const parsed = parseSeriesTitle(title);
   const name = $('seriesNameInput').value.trim() || (parsed ? parsed.name : title);
   const mine = parsed && vols.includes(parsed.vol) ? parsed.vol : vols.includes(formSeriesVol) ? formSeriesVol : vols[0];
   const titleOf = v => name + '（' + v + '）';
-  if(!confirm(vols.map(titleOf).join('\n') + '\n\nこの' + vols.length + '冊を登録しますか？\n（いま書いているのは' + titleOf(mine) + '）')) return;
+  if(!await askHere(t, { text: vols.map(titleOf).join('\n') + '\n\nこの' + vols.length + '冊を登録しますか？\n（いま書いているのは' + titleOf(mine) + '）', buttons: [{ label: 'やめる', value: false }, { label: vols.length + '冊を登録', value: true, kind: 'fill' }] })) return;
   $('titleInput').value = titleOf(mine);
   $('seriesNameInput').value = name;
   formSeriesVol = mine;

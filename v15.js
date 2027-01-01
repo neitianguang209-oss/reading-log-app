@@ -13,7 +13,7 @@
 /* ---------- ① 書いている時間 ---------- */
 let writeNext = null;   // 次に開くシートの本（感想を書くシートを開く直前に入れる）
 let wt = null;          // { bookId, t0, carry, inMemo, pausedSession, base, timer }
-const fieldsOf = el => Array.from(el.querySelectorAll('textarea, input[type=text], input:not([type])'));
+const fieldsOf = el => Array.from(el.querySelectorAll('textarea, input[type=text], input:not([type])')).filter(x => !x.closest('.v25-ask, .v25-pick'));
 const valuesOf = el => fieldsOf(el).map(f => f.value);
 function wtElapsed(){ return wt ? (wt.carry || 0) + Math.max(0, Date.now() - wt.t0) : 0; }
 function wtBegin(bookId){
@@ -227,7 +227,7 @@ function heatmapHTML(act){
   return '<div class="hm-wrap"><div class="hm-days"><span></span><span>月</span><span></span><span>水</span><span></span><span>金</span><span></span></div><div><div class="hm-heads">' + heads + '</div><div class="hm-grid">' + cols + '</div></div></div>' +
     '<div class="hm-legend"><span>少ない</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>多い</span></div>';
 }
-const SLOTS = [['朝', 5, 10, '朝の読書家'], ['昼', 10, 15, '昼休みの読書家'], ['夕方', 15, 18, '夕暮れの読書家'], ['夜', 18, 23, '夜の読書家'], ['深夜', 23, 29, '真夜中の読書家']];
+const SLOTS = [['朝', 5, 10], ['昼', 10, 15], ['夕方', 15, 18], ['夜', 18, 23], ['深夜', 23, 29]];
 const slotOf = ms => { let h = new Date(ms).getHours(); if(h < 5) h += 24; return SLOTS.findIndex(s => h >= s[1] && h < s[2]); };
 function habitOf(range){
   const list = allSessions().filter(s => (range.from === '' || (s.date >= range.from && s.date <= range.to)) && readMs(s) > 0 && !s.manual);
@@ -241,8 +241,8 @@ function habitHTML(h){
   const maxS = Math.max(...h.slot), maxW = Math.max(...h.week);
   const bar = (label, v, max, on) => '<div class="hb' + (on ? ' on' : '') + '"><b>' + (on && v ? roughText(v) : '') + '</b><i style="height:' + Math.max(v ? 4 : 0, Math.round(v / max * 64)) + 'px"></i><span>' + label + '</span></div>';
   const wTop = h.week.indexOf(maxW);
-  return '<div class="v2-sec"><h2>読書のくせ</h2><span class="v2-sub">タイマーで測った' + h.count + '回から</span></div><div class="v2-card habit">' +
-    '<div class="habit-type"><small>あなたは</small><b>' + SLOTS[h.top][3] + '</b><span>いちばん読むのは' + SLOTS[h.top][0] + '・' + '月火水木金土日'[wTop] + '曜日</span></div>' +
+  return '<div class="v2-sec"><h2>読む時間帯・曜日</h2><span class="v2-sub">タイマーで測った' + h.count + '回</span></div><div class="v2-card habit">' +
+    '<div class="habit-type"><b>' + SLOTS[h.top][0] + '・' + '月火水木金土日'[wTop] + '曜が多い</b></div>' +
     '<div class="habit-cols"><div><div class="v2-sub">時間帯</div><div class="hbars">' + SLOTS.map((s, i) => bar(s[0], h.slot[i], maxS, i === h.top)).join('') + '</div></div>' +
     '<div><div class="v2-sub">曜日</div><div class="hbars week">' + '月火水木金土日'.split('').map((d, i) => bar(d, h.week[i], maxW, i === wTop)).join('') + '</div></div></div></div>';
 }
@@ -256,12 +256,12 @@ function highlightCards(range){
   const big = (v, unit) => '<div class="hl-v num">' + v + '<small>' + (unit || '') + '</small></div>';
   // いちばんの1冊
   const best = done.filter(b => b.rating).sort((a, c) => c.rating - a.rating || (c.endDate || '').localeCompare(a.endDate || ''))[0];
-  if(best) card('#E5A052', 'いちばんの1冊', '<div class="hl-book">' + coverHTML(best) + '<div><b>' + esc(oneLine(best.title)) + '</b><span class="hl-star">' + '★'.repeat(Math.floor(best.rating)) + (best.rating % 1 ? '☆' : '') + ' ' + best.rating.toFixed(1) + '</span></div></div>', best.id);
+  if(best) card('#E5A052', '評価がいちばん高い本', '<div class="hl-book">' + coverHTML(best) + '<div><b>' + esc(oneLine(best.title)) + '</b><span class="hl-star">' + '★'.repeat(Math.floor(best.rating)) + (best.rating % 1 ? '☆' : '') + ' ' + best.rating.toFixed(1) + '</span></div></div>', best.id);
   // 心に残った話（短編集）
   const stories = [];
   books.forEach(b => (b.stories || []).forEach(s => { if(s.rating && (inRange(b.endDate) || sessions.some(x => x.book.id === b.id))) stories.push({ b, s }); }));
   stories.sort((a, c) => c.s.rating - a.s.rating);
-  if(stories[0]) card('#DB6A91', '心に残った話', '<div class="hl-t">『' + esc(oneLine(stories[0].s.title)) + '』</div><div class="hl-sub">' + esc(oneLine(stories[0].b.title)) + '　★' + stories[0].s.rating.toFixed(1) + '</div>' +
+  if(stories[0]) card('#DB6A91', '評価がいちばん高い話', '<div class="hl-t">『' + esc(oneLine(stories[0].s.title)) + '』</div><div class="hl-sub">' + esc(oneLine(stories[0].b.title)) + '　★' + stories[0].s.rating.toFixed(1) + '</div>' +
     (stories[0].s.impression ? '<div class="hl-quote">' + esc(oneLine(stories[0].s.impression).slice(0, 60)) + (oneLine(stories[0].s.impression).length > 60 ? '…' : '') + '</div>' : ''), stories[0].b.id);
   // いちばん読んだ日
   const byDay = new Map();
@@ -285,7 +285,7 @@ function highlightCards(range){
   const words = lookLogs(allSessions(), allWork()).filter(s => inRange(s.date)).reduce((out, s) => out.concat(s.words || []), []);
   if(words.length){
     const pick = words[Math.floor(Math.random() * words.length)];
-    card('#DF7B73', '調べた言葉', big(words.length, '語') + '<div class="hl-sub">たとえば「' + esc(pick.w) + '」</div>');
+    card('#DF7B73', '調べた言葉', big(words.length, '語') + '<div class="hl-sub">「' + esc(pick.w) + '」など</div>');
   }
   return cards;
 }

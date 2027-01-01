@@ -16,13 +16,13 @@ function monthStat(key){
   const r = periodRange('month', (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth()));
   const t = totalsFor(r);
   const ms = books.reduce((n, b) => n + (plusOf(b).sessions || []).filter(s => { const d = dateOfMs(s.start); return d >= r.from && d <= r.to; }).reduce((k, s) => k + readMs(s), 0), 0);
-  return { key, year: y, month: m, done: t.done, count: t.count, pages: t.pages, noPages: t.noPages, ms };
+  return { key, year: y, month: m, done: t.done, count: t.count, pages: t.pages, noPages: t.noPages, money: t.money, ms };
 }
 const monthGoal = () => goals.month || goalAuto();
 function goalText(s){
   const g = monthGoal(), word = goals.month ? '目標' : '目安';
   const diff = g - s.count;
-  if(s.key === thisMonthKey()) return '今月の' + word + ' ' + g + '冊 → ' + (diff > 0 ? 'あと' + diff + '冊' : '達成！');
+  if(s.key === thisMonthKey()) return '今月の' + word + ' ' + g + '冊 → ' + (diff > 0 ? 'あと' + diff + '冊' : '達成');
   return (diff > 0 ? '今の' + word + '（月' + g + '冊）まで ' + diff + '冊' : '今の' + word + '（月' + g + '冊）に届いた月');
 }
 function monthDetailHTML(s, withTitle){
@@ -32,7 +32,7 @@ function monthDetailHTML(s, withTitle){
   return (withTitle ? '<div class="m17-title">' + s.year + '年' + s.month + '月</div>' : '') +
     '<div class="m17-nums">' + cell('読了', s.count + '<small>冊</small>') +
     (settings.showPages ? cell('ページ', num(s.pages)) : '') +
-    (settings.showTime ? cell('読書時間', hoursText(s.ms)) : '') + '</div>' +
+    (settings.showTime ? cell('読書時間', hoursText(s.ms)) : '') + cell('読書資産', num(s.money) + '<small>円</small>') + '</div>' +
     '<div class="m17-goal">' + goalText(s) + '</div>' +
     (settings.showPages && s.noPages ? '<div class="v2-sub">' + s.noPages + '冊はページ数が未登録なので、ページに入っていません。</div>' : '') +
     (s.done.length ? '<div class="m17-books">' + s.done.slice().sort((a, b) => (b.endDate || '').localeCompare(a.endDate || '')).map(row).join('') + '</div>' : '<div class="v2-sub">この月に読み終えた本はありません。</div>');
@@ -41,7 +41,10 @@ function monthDetailHTML(s, withTitle){
 /* ---------- ① 1年の推移（v8 の描き方を置きかえる） ---------- */
 yearChartHTML = function(){
   const now = new Date();
-  const y = ui.chartYear || now.getFullYear();
+  // 年が明けてまだ記録が無いうちは、前の年から見せる
+  const thisYear = String(now.getFullYear());
+  if(!ui.chartYear) ui.chartYear = now.getFullYear() - (doneList().some(b => (b.endDate || '').startsWith(thisYear)) || allSessions().some(s => s.date.startsWith(thisYear)) ? 0 : 1);
+  const y = ui.chartYear;
   const rows = [];
   for(let m = 0; m < 12; m++){
     const future = y > now.getFullYear() || (y === now.getFullYear() && m > now.getMonth());
@@ -52,6 +55,10 @@ yearChartHTML = function(){
   let sel = past.find(r => r.key === ui.chartMonth) || past.find(r => r.key === thisMonthKey()) ||
     past.slice().reverse().find(r => r.count || r.ms) || past[past.length - 1];
   const goal = monthGoal();
+  // 終わった月の平均（記録のある最初の月から数える）
+  const first = doneList().map(b => (b.endDate || '').slice(0, 7)).filter(Boolean).sort()[0] || '';
+  const ended = past.filter(r => r.key < thisMonthKey() && r.key >= first);
+  const avgN = ended.length ? ended.reduce((a, r) => a + r.count, 0) / ended.length : 0;
   const chart = (key, label, fmt, color) => {
     const isCount = key === 'count';
     const max = Math.max(isCount ? goal : 1, ...past.map(r => r[key]));
@@ -63,12 +70,13 @@ yearChartHTML = function(){
           (isCount && r.count ? '<b>' + r.count + '</b>' : '') + '<i style="height:' + (r[key] ? Math.max(3, Math.round(r[key] / max * (isCount ? 56 : 44))) : 0) + 'px"></i></button>'
         : '<span></span>').join('') + '</div></div>';
   };
-  return '<div class="v2-sec"><h2>1年の推移</h2><span class="v2-sub">棒を押すと中身</span></div><div class="v2-card ychart"><div class="v2-nav"><button type="button" data-ychart="-1" aria-label="前の年">‹</button><b>' + y + '年</b><button type="button" data-ychart="1" aria-label="次の年"' + (y >= now.getFullYear() ? ' disabled' : '') + '>›</button></div>' +
+  return '<div class="v2-sec"><h2>1年の推移</h2></div><div class="v2-card ychart"><div class="v2-nav"><button type="button" data-ychart="-1" aria-label="前の年">‹</button><b>' + y + '年</b><button type="button" data-ychart="1" aria-label="次の年"' + (y >= now.getFullYear() ? ' disabled' : '') + '>›</button></div>' +
     chart('count', '読了', n => n + '冊', '#E5A052') +
     '<div class="yc-months">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => '<span>' + m + '</span>').join('') + '</div>' +
-    '<div class="v2-sub yc17-note">点線は' + (goals.month ? '月の目標' : '目安（直近3か月の平均）') + ' ' + goal + '冊</div>' +
+    '<div class="v2-sub yc17-note">点線は' + (goals.month ? '月の目標' : '目安（直近3か月の平均）') + ' ' + goal + '冊' + (avgN ? '・月の平均 ' + avgN.toFixed(1) + '冊' : '') + '</div>' +
     (settings.showPages ? chart('pages', 'ページ', n => num(n), '#6296BF') : '') +
     (settings.showTime ? chart('ms', '読書時間', hoursText, '#66BA84') : '') +
+    chart('money', '読書資産', yen, '#AC8BCF') +
     (sel ? '<div class="m17-panel" id="m17Panel">' + monthDetailHTML(sel, true) + '</div>' : '') + '</div>';
 };
 
@@ -122,7 +130,7 @@ const v2DetailTopV16 = v2DetailTop;
 v2DetailTop = function(b){
   const p = plusOf(b);
   const row = '<div class="d-line"><span>総ページ数</span><button type="button" class="val' + (p.totalPages ? '' : ' unset') + '" data-total17="' + esc(b.id) + '">' +
-    (p.totalPages ? p.totalPages + 'ページ<span class="v2-sub">　直す</span>' : '入れる') + '</button></div>';
+    (p.totalPages ? p.totalPages + 'ページ' : '入れる') + '</button></div>';
   const html = v2DetailTopV16(b);
   if(!settings.showPages) return html;
   // 「ページ」の行のところに置く。読み終えた本は「ページ」が総ページ数と同じになるので入れかえる

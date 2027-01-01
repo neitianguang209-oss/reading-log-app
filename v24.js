@@ -157,6 +157,18 @@ window.confirm = function(msg){
   const el = lastClickEl;
   if(!inClick || !el || !el.isConnected) return nativeConfirm(msg);
   lastClickEl = null;
+  // 小窓の中で押したときは、上に重ねず、その場で聞く（v25）
+  if(el.closest('#v2SheetBody, .modal-overlay.show')){
+    askHere(el, { text: msg, buttons: /残りません/.test(msg)
+      ? [{ label: '続ける', value: false }, { label: '時間を残さない', value: true, kind: 'danger' }]
+      : [{ label: 'やめる', value: false }, /削除|消/.test(msg) ? { label: '削除する', value: true, kind: 'danger' } : { label: 'はい', value: true, kind: 'fill' }] }).then(ok => {
+      if(!ok || !el.isConnected) return;
+      allowMsg = msg;
+      el.click();
+      allowMsg = null;
+    });
+    return false;
+  }
   const del = /削除|消しますか|消す/.test(msg);
   const undoable = /取り消せ|消えません|戻せ/.test(msg);
   const note = del && !undoable ? '削除すると元に戻せません。' : '';
@@ -257,12 +269,14 @@ function enhanceSelects(root){
         if(g !== last){ items.push({ head: true, label: groups[g] || '' }); last = g; }
         items.push({ v: b.id, label: oneLine(b.title), sub: b.author || '', cover: coverHTML(b) });
       });
-      openPicker({ title: '本を選ぶ', search: true, items, value: sel.value, onPick: v => {
+      const o = { title: '本を選ぶ', search: true, items, value: sel.value, onPick: v => {
         sel.value = v;
         sel.dispatchEvent(new Event('input', { bubbles: true }));
         sel.dispatchEvent(new Event('change', { bubbles: true }));
         sync();
-      } });
+      } };
+      // 小窓の中では、上に重ねず、その場に一覧を開く（v25）
+      if(sel.closest('.modal-overlay')) pickHere(btn, o); else openPicker(o);
     });
   });
 }
@@ -289,14 +303,14 @@ function drawerHTML(){
   const noMemo = books.filter(b => typeof memoMissing === 'function' && memoMissing(b)).length;
   const words = glossaryAll().length;
   let nb = 0;
-  try{ nb = (readJSON('reading-log-newbooks', null) || {}).items ? readJSON('reading-log-newbooks', null).items.length : 0; }catch(e){}
-  const row = (act, icon, label, n, sub) => '<button type="button" class="v24-dr-item" data-dr="' + act + '"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (n ? '<span class="n">' + n + '</span>' : '') + '<i aria-hidden="true">›</i></button>';
+  try{ nb = unseenNew(); }catch(e){}
+  const row = (act, icon, label, n, unit) => '<button type="button" class="v24-dr-item" data-dr="' + act + '"><span class="ic" aria-hidden="true">' + icon + '</span><span class="t">' + label + '</span>' + (n ? '<span class="n">' + n + unit + '</span>' : '') + '<i aria-hidden="true">›</i></button>';
   return '<div class="v24-dr-sec">本</div>' +
-    row('nomemo', '✎', '読了で付箋がない本', noMemo, noMemo ? '付箋や感想を書き足せます' : 'ありません') +
-    row('words', '辞', '調べた言葉', words, '本ごとに見返せます') +
-    row('newbooks', '新', '新刊のお知らせ', nb, '') +
+    row('nomemo', '✎', '読了で付箋がない本', noMemo, '冊') +
+    row('words', '辞', '調べた言葉', words, '語') +
+    row('newbooks', '新', '新刊を見る', nb, '冊') +
     '<div class="v24-dr-sec">設定</div>' +
-    row('settings', '⚙', '設定', 0, '同期・テーマ・表示・分類・Gemini・書き出し');
+    row('settings', '⚙', '設定', 0, '');
 }
 function openDrawer(){
   $('v24DrBody').innerHTML = drawerHTML();
@@ -422,7 +436,6 @@ const pickedListV23 = pickedList;
 pickedList = function(){
   const out = pickedListV23();
   if(shelfPublisher) out.push([shelfPublisher, { publisher: '' }]);
-  if(shelfNoMemo) out.push(['付箋がない本', { noMemo: false }]);
   return out;
 };
 const setPickV23b = setPick;
@@ -549,7 +562,7 @@ function cardHTML(b){
   const r = ratingOf(b);
   return '<button type="button" class="v24-card" data-v24-open="' + esc(b.id) + '" aria-label="' + esc(oneLine(b.title)) + '">' +
     '<span class="cv">' + coverHTML(b) + '</span><span class="t">' + esc(oneLine(b.title)) + '</span>' +
-    '<span class="s">' + esc(b.author || '') + '</span><span class="m">' + esc(statusLabelMap[shelfStatusOf(b)] || '') + (r ? '・★' + r : '') + '</span></button>';
+    '<span class="s">' + esc(b.author || '') + '</span><span class="m">' + esc(statusLabelMap[shelfStatusOf(b)] || '') + (r ? '・★' + r : '') + (waitsMemo(b) ? ' <em class="v25-todo">メモ待ち</em>' : memoMissing(b) ? ' <em class="v25-todo">付箋なし</em>' : '') + '</span></button>';
 }
 function carouselHTML(cards, label){
   return '<div class="v24-car" role="region" aria-roledescription="カルーセル" aria-label="' + esc(label) + '"><div class="v24-car-track" tabindex="0">' + cards.join('') + '</div>' +
@@ -790,7 +803,7 @@ renderDetailBody = function(b){
   }catch(e){ console.warn('v24 本の画面', e); }
 };
 // 状態を変える：ラジオで1つ選ぶ
-const STATUS_CHOICES = [['reading', '読書中', 'いま読んでいる'], ['tsundoku', '積読', 'まだ読んでいない'], ['done', '読了', '読み終えた'], ['stay', 'ひと休み', 'しばらく置いておく'], ['stop', '途中でやめた', 'どこまで読んだか・理由を残す']];
+const STATUS_CHOICES = [['reading', '読書中'], ['tsundoku', '積読'], ['done', '読了'], ['stay', 'ひと休み'], ['stop', '途中でやめた']];
 const chip = $('detailStatusChip');
 chip.setAttribute('role', 'button');
 chip.setAttribute('tabindex', '0');
@@ -800,7 +813,7 @@ function openStatusSheet(){
   if(!b) return;
   const now = shelfStatusOf(b);
   const el = openSheet('状態を変える', '<div class="v24-radios" role="radiogroup" aria-label="状態">' + STATUS_CHOICES.map(s =>
-    '<button type="button" class="v24-radio" role="radio" aria-checked="' + (now === s[0]) + '" data-st24="' + s[0] + '"><span class="t">' + s[1] + '<small>' + s[2] + '</small></span></button>').join('') + '</div>');
+    '<button type="button" class="v24-radio" role="radio" aria-checked="' + (now === s[0]) + '" data-st24="' + s[0] + '"><span class="t">' + s[1] + '</span></button>').join('') + '</div>');
   el.onclick = e => {
     const t = e.target.closest('[data-st24]');
     if(!t) return;
@@ -837,8 +850,9 @@ let keptAdd = false, addFrom = 'List';
 async function closeAdd(){
   const typed = $('titleInput').value.trim();
   if(!typed){ keptAdd = false; leaveAdd(); return; }
-  const v = await askSheet('書きかけの本があります。どうしますか？', '残すと、次に「本を追加」を開いたときに続きから書けます。', [
-    { label: '残して閉じる', value: 'keep', kind: 'fill' }, { label: '捨てる', value: 'drop', kind: 'danger' }, { label: '続ける', value: null }]);
+  const v = await askHere($('screenForm').querySelector('.v24-add-grab'), { top: true, text: '『' + oneLine(typed) + '』が書きかけです。残すと、次に「本を追加」を開いたときに続きから書けます。', buttons: [
+    { label: '続ける', value: null }, { label: '捨てる', value: 'drop', kind: 'danger' }, { label: '残す', value: 'keep', kind: 'fill' }] });
+  if(!isAdding()) return;
   if(v === 'keep'){ keptAdd = true; backTo(addFrom); showToast('書きかけを残しました'); }
   else if(v === 'drop'){ keptAdd = false; leaveAdd(); }
 }
@@ -1227,7 +1241,7 @@ $('recBody').addEventListener('click', e => {
     const label = cell ? (cell.getAttribute('title') || cell.getAttribute('aria-label') || '') : '';
     html += '<button type="button" data-hm-day="' + ds + '"' + (ds > todayStr() ? ' disabled' : '') + ' style="--cell:' + bg + '" aria-label="' + esc(ds + ' ' + label) + '"><small>' + names[i] + '</small><b>' + x.getDate() + '</b><span>' + esc(label.replace(/^.*?[：:]\s*/, '').slice(0, 8)) + '</span></button>';
   }
-  html += '</div><div class="v2-sub">日を押すと、その日の記録を直せます</div></div>';
+  html += '</div></div>';
   const foot = d.closest('.foot') || d.closest('.v2-card');
   const old = foot.querySelector('.v24-week');
   if(old) old.remove();

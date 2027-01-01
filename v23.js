@@ -390,7 +390,7 @@ function wkView(mat, b, st){
   const word = mat.word, d = wkDecide(mat, b, st.pick);
   let html = (mat.note ? '<div class="v2-sub wk-note">' + esc(mat.note) + '</div>' : '') + (mat.year ? wkYearHTML(mat.year) : ''), more = '';
   const waiting = st.wait === 'dict' && !(d.row && d.row.own) || st.wait === 'wiki' && d.type !== 'dict';
-  if(waiting) html += '<div class="lk-loading"><i></i><i></i><i></i><span>' + (st.wait === 'dict' ? '辞書を見ています…' : 'ウィキペディアを見ています…') + '</span></div>';
+  if(waiting) html += skelHTML('look', st.wait === 'dict' ? '辞書を見ています…' : 'ウィキペディアを見ています…');
   else if(d.type !== 'none'){
     const a = wkAnswerHTML(mat, d, b);
     html += (d.note ? '<div class="v2-sub wk-note">' + esc(d.note) + '</div>' : '') + a.ans;
@@ -498,7 +498,7 @@ async function wkGuess(word, seq){
   if(!readOcrKey() || localStorage.getItem(WK_AI_STOP) === ocrQuotaDay()) return;
   const box = $('wkGuess');
   if(!box) return;
-  box.innerHTML = '<div class="lk-loading"><i></i><i></i><i></i><span>AIが、当てはまりそうな言葉を考えています…</span></div>';
+  box.innerHTML = skelHTML('look', 'AIが、当てはまりそうな言葉を考えています…');
   let html = '';
   try{
     if(!wkGuessMemo.has(word)){
@@ -548,7 +548,7 @@ showMeaning = async function(word){
   const alive = () => wkSeq === seq && ui.lookShown === word;
   if(ui.lookTab === 'img'){
     const head = lookHeadHTML(word), draw = html => { if(alive()) drawLook(word, head + html); };
-    draw('<div class="v2-sub">画像を探しています…</div>');
+    draw(skelHTML('imgs', '画像を探しています…'));
     const imgs = await lookImages(word);
     draw(imgs.length ? '<div class="look-imgs">' + imgs.map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener"><img src="' + esc(x.src) + '" alt="" loading="lazy"><span>' + esc(x.title) + '</span></a>').join('') + '</div>'
       : '<div class="v2-sub">画像が見つかりませんでした。上の「Google画像」で探せます。</div>');
@@ -577,7 +577,7 @@ showMeaning = async function(word){
   if(cached){ paint(cached, { cached: true }); return; }
   const saved = glossaryOf(word);
   if(!ui.wkPick) drawLook2(word, lookTabsHTML() + (saved && saved.v >= 2 ? '<div class="look-card saved" data-src="' + esc(saved.src || '用語集') + '" data-text="' + esc(saved.text) + '"><small>前に調べた意味（最新を確かめています…）</small>' + rubyHTML(saved.text) + '</div>' : '') +
-    '<div class="lk-loading"><i></i><i></i><i></i><span>辞書とウィキペディアで調べています…</span></div>' + lookExtHTML(word));
+    skelHTML('look', '辞書とウィキペディアで調べています…') + lookExtHTML(word));
   let job = again ? null : wkJobs.get(key);
   if(!job){
     job = { steps: [] };

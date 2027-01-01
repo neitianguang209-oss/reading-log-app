@@ -36,7 +36,7 @@ function openRecord(bookId, date, done){
     const r = dayRecords(b, picked);
     const back = () => openRecord(b.id, picked, done);
     const cut = s => { const t = oneLine(s); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
-    const row = (key, label, sub) => '<button type="button" class="fix-row" data-fix-row="' + esc(key) + '"><span><b>' + label + '</b><small>' + esc(sub) + '</small></span><em>直す</em></button>';
+    const row = (key, label, sub) => '<button type="button" class="fix-row" data-fix-row="' + esc(key) + '"><span><b>' + label + '</b><small>' + esc(sub) + '</small></span><span class="v25-go" aria-hidden="true">›</span></button>';
     const rows = r.sessions.map(s => {
       const n = sessionPages(s), ms = readMs(s);
       return row('s|' + s.id, '読書', [n ? 'p.' + s.startPage + '→' + s.endPage + '（' + n + 'ページ）' : 'ページ未記録', ms ? durationText(ms) : '時間なし', s.lookupMs ? 'うち調べもの ' + durationText(s.lookupMs) : ''].filter(Boolean).join('・'));
@@ -50,7 +50,7 @@ function openRecord(bookId, date, done){
     box.innerHTML = '<div class="v2-label">' + dayTitle(picked) + ' に記録したもの</div>' +
       (rows.length ? rows.join('') : '<div class="v2-sub">まだありません。上で入れると、この日の1件にまとまります。</div>') +
       ((plusOf(b).sessions || []).length ? '<button type="button" class="v2-btn" id="fixBulk" style="width:100%;margin-top:10px">この本の読書をまとめて直す</button>' : '') +
-      (others.length ? '<div class="v2-label">この日のほかの本</div>' + others.map(o => '<button type="button" class="fix-row" data-other="' + esc(o.x.id) + '"><span><b>' + esc(oneLine(o.x.title)) + '</b><small>' + esc(o.text) + '</small></span><em>開く</em></button>').join('') : '');
+      (others.length ? '<div class="v2-label">この日のほかの本</div>' + others.map(o => '<button type="button" class="fix-row" data-other="' + esc(o.x.id) + '"><span><b>' + esc(oneLine(o.x.title)) + '</b><small>' + esc(o.text) + '</small></span><span class="v25-go" aria-hidden="true">›</span></button>').join('') : '');
     box.querySelectorAll('[data-fix-row]').forEach(x => x.addEventListener('click', () => {
       const [kind, key] = x.dataset.fixRow.split('|');
       if(kind === 's') openSessionSheet(b.id, key, { done: back });

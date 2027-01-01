@@ -38,8 +38,8 @@ renderReading = function(){
     const to = ui.directTo != null ? ui.directTo : '';
     const pg = document.createElement('div');
     pg.className = 'direct-pg';
-    pg.innerHTML = '<div class="two-col"><div><label class="v2-label" for="directFrom">前回までのページ<small class="page-note">開始位置</small></label><input class="v2-input" id="directFrom" type="number" inputmode="numeric" min="0" placeholder="—" value="' + esc(from) + '"></div>' +
-      '<div><label class="v2-label" for="directTo">今のページ<small class="page-note">終了位置</small></label><input class="v2-input" id="directTo" type="number" inputmode="numeric" min="0" placeholder="—" data-base="' + esc(from || 0) + '" value="' + esc(to) + '"></div></div>' +
+    pg.innerHTML = '<div class="two-col"><div><label class="v2-label" for="directFrom">開始ページ</label><input class="v2-input" id="directFrom" type="number" inputmode="numeric" min="0" placeholder="—" value="' + esc(from) + '"></div>' +
+      '<div><label class="v2-label" for="directTo">終了ページ</label><input class="v2-input" id="directTo" type="number" inputmode="numeric" min="0" placeholder="—" data-base="' + esc(from || 0) + '" value="' + esc(to) + '"></div></div>' +
       pageStepHTMLV7('directTo') + '<div class="v2-sub speed-preview" id="directDiff"></div>';
     row.after(pg);
     bindPageStep(pg);
@@ -62,9 +62,9 @@ function showDirectDiff(){
   if(!f || !t || !d) return;
   const a = parseInt(f.value, 10), b = parseInt(t.value, 10);
   t.dataset.base = f.value || 0;
-  d.textContent = !(b >= 0) || isNaN(b) ? '今のページを入れると、今回読んだページ数が出ます'
+  d.textContent = !(b >= 0) || isNaN(b) ? ''
     : isNaN(a) ? 'p.' + b + 'まで（開始ページが空です）'
-    : b < a ? '今のページが、前回までのページより前になっています'
+    : b < a ? '終了ページが、開始ページより前になっています'
     : 'p.' + a + ' → p.' + b + '　＝　' + (b - a) + 'ページ読んだ';
 }
 $('readingOverlay').addEventListener('input', e => {
@@ -85,7 +85,7 @@ $('readingOverlay').addEventListener('click', e => {
   const start = day === todayStr() ? Math.max(new Date(day + 'T00:00:00').getTime(), Date.now() - ms) : new Date(day + 'T12:00:00').getTime();
   const toP = parseInt(ui.directTo, 10) || 0;
   const fromP = ui.directFrom != null && ui.directFrom !== '' ? parseInt(ui.directFrom, 10) || 0 : (pageAt(b, start) || 0);
-  if(toP && toP < fromP){ showToast('今のページが、前回までのページより前です'); $('directTo').focus(); return; }
+  if(toP && toP < fromP){ showToast('終了ページが、開始ページより前です'); $('directTo').focus(); return; }
   const n = toP > fromP ? toP - fromP : 0;
   const from = n ? fromP : null;
   const rec = { id: newId('s'), start, end: start + ms, elapsed: ms, paused: 0, startPage: from, endPage: n ? toP : null, manual: true };
@@ -103,22 +103,20 @@ $('readingOverlay').addEventListener('click', e => {
 
 /* ---------- ② ページの欄の書き添え・「最後まで」 ---------- */
 const PAGE_NOTES = [
-  [/^読み始めたページ$/, '何ページ目から（位置）'],
-  [/^今のページ/, '何ページ目まで（位置）'],
-  [/^読んだページ数/, '今回読んだ量'],
-  [/^どこから$/, '何ページ目から'],
-  [/^どこまで$/, '何ページ目まで'],
-  [/^ページ$/, '何ページ目か（位置）']
+  [/^(読み始めたページ|どこから)$/, '開始ページ'],
+  [/^(今のページ|どこまで)$/, '終了ページ'],
+  [/^今のページ（任意）$/, '終了ページ（任意）'],
+  [/^読んだページ数（打つと/, '読んだページ数']
 ];
 function relabelPages(root){
   root.querySelectorAll('label.v2-label, .read-page > label').forEach(l => {
-    if(l.dataset.noted) return;
+    // 「今のページ」だけを直すシート（回の終わりではない）は、そのまま
+    if(l.dataset.noted || (l.nextElementSibling && l.nextElementSibling.id === 'pgNow')) return;
     const t = l.textContent.trim();
     const hit = PAGE_NOTES.find(x => x[0].test(t));
     if(!hit) return;
     l.dataset.noted = '1';
-    if(/^読んだページ数（打つと/.test(t)) l.textContent = '読んだページ数';
-    l.insertAdjacentHTML('beforeend', '<small class="page-note">' + hit[1] + '</small>');
+    l.textContent = hit[1];
   });
 }
 let sheetCtx = null;   // いま開いているシートが何か（保存の前処理に使う）
@@ -313,7 +311,7 @@ openQuoteSheet = function(bookId){
   wrap.innerHTML = '<label>p.</label><label><input class="v2-input" id="quoteLine" type="number" inputmode="numeric" min="1" placeholder="—" aria-label="何行目">行目あたり</label>';
   wrap.children[0].appendChild(page);
   const body = el.querySelector('#quoteBody');
-  if(body) body.placeholder = '残したいセリフ・場面（書き写さなくても大丈夫）';
+  if(body) body.placeholder = '残したいセリフ・場面';
   sheetCtx = { kind: 'quote' };
 };
 // シートの中身は開くたびに入れ替わるので、保存ボタンの前処理はここ1か所で（いま開いているシートの分だけ）

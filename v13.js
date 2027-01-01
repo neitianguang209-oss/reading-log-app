@@ -392,7 +392,7 @@ openQuickMenu = function(){
   openQuickMenuV12();
   const memo = document.querySelector('.quick-action[data-q="memo"]');
   if(!memo || document.querySelector('.quick-action[data-q="look"]')) return;
-  memo.insertAdjacentHTML('afterend', '<button type="button" class="quick-action" data-q="look"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>言葉を調べる<small>読み方と意味をすぐに</small></span></button>');
+  memo.insertAdjacentHTML('afterend', '<button type="button" class="quick-action" data-q="look"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>言葉を調べる</span><i class="v25-go" aria-hidden="true">›</i></button>');
   document.querySelector('.quick-action[data-q="look"]').addEventListener('click', () => { closeSheet(); lookFromAnywhere(); });
 };
 

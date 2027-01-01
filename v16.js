@@ -41,8 +41,8 @@ function goalHTML(){
   const dayNo = Number(today.slice(8, 10)), last = Number(r.to.slice(8, 10));
   const forecast = dayNo >= 5 ? Math.round(done / dayNo * last) : null;
   const leftB = Math.max(0, gBooks - done), leftD = Math.max(0, gDays - days);
-  const center = leftB === 0 && leftD === 0 ? '<b>達成</b><small>おめでとう</small>' : leftB ? '<small>あと</small><b>' + leftB + '<em>冊</em></b>' : '<small>あと</small><b>' + leftD + '<em>日</em></b>';
-  const line = (color, k, v, g, unit, left) => '<div class="goal-line"><i style="background:' + color + '"></i><span>' + k + '</span><b class="num">' + v + '<small>/' + g + unit + '</small></b><em>' + (left ? 'あと' + left + unit : '達成！') + '</em></div>';
+  const center = leftB === 0 && leftD === 0 ? '<b>達成</b>' : leftB ? '<small>あと</small><b>' + leftB + '<em>冊</em></b>' : '<small>あと</small><b>' + leftD + '<em>日</em></b>';
+  const line = (color, k, v, g, unit, left) => '<div class="goal-line"><i style="background:' + color + '"></i><span>' + k + '</span><b class="num">' + v + '<small>/' + g + unit + '</small></b><em>' + (left ? 'あと' + left + unit : '達成') + '</em></div>';
   return '<div class="v2-sec"><h2>今月の目標</h2><button type="button" class="v2-link" data-goal-edit>目標を変える</button></div>' +
     '<div class="v2-card goal-card" data-goal-edit><div class="goal-ring-box">' + ringSVG([{ r: 50, value: done / gBooks, color: '#E5A052' }, { r: 35, value: days / gDays, color: '#66BA84' }]) +
     '<div class="goal-center">' + center + '</div></div><div class="goal-side">' +
@@ -115,17 +115,17 @@ function trendHTML(){
     '<text x="0" y="12" class="tl-h">★の平均</text>' +
     [5, 3, 1].map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + sy(v) + '" y2="' + sy(v) + '" class="tl-grid"/>').join('') +
     '<path d="' + path(sPts) + '" fill="none" stroke="#E5A052" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' + dots(sPts, '#E5A052', true) +
-    '<text x="0" y="112" class="tl-h heart">↑ 心で読んだ</text><text x="0" y="191" class="tl-h head">↓ 頭で読んだ</text>' +
+    '<text x="0" y="112" class="tl-h heart">感動・共感が多い ↑</text><text x="0" y="191" class="tl-h head">学び・疑問が多い ↓</text>' +
     '<line x1="' + L + '" x2="' + (W - R) + '" y1="145" y2="145" class="tl-mid"/>' + area +
     '<path d="' + path(hPts) + '" fill="none" stroke="#AC8BCF" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' + dots(hPts, '#AC8BCF', false) +
     labels + cols + '</svg>';
   // ひとこと：いちばん評価が高かった月と、いちばん心で読んだ月
   const best = months.filter(m => m.star != null).sort((a, b) => b.star - a.star)[0];
   const heart = months.filter(m => m.heart != null && m.emo >= 3).sort((a, b) => b.heart - a.heart)[0];
-  const note = [best ? best.label + 'がいちばん★が高い月（' + best.star.toFixed(1) + '）' : '', heart && heart.heart > base ? heart.label + 'は心がよく動いた月' : ''].filter(Boolean).join('。');
+  const note = [best ? best.label + 'がいちばん★が高い月（' + best.star.toFixed(1) + '）' : '', heart && heart.heart > base ? heart.label + 'は感動・共感が多い月' : ''].filter(Boolean).join('。');
   return '<div class="v2-sec"><h2>評価と気分の推移</h2><span class="v2-sub">直近12か月</span></div><div class="v2-card trend-card">' +
     (note ? '<div class="trend-note">' + esc(note) + '。</div>' : '') + svg +
-    '<div class="v2-sub" style="margin-top:4px">下の線は付箋の感情タグから。感動・共感が多いと上、学び・気づき・疑問・違和感が多いと下（いつもの自分が真ん中）。月を押すと、その月に読み終えた本が出ます。</div></div>';
+    '<div class="v2-sub" style="margin-top:4px">下の線は付箋の感情タグの割合です（真ん中が全体の平均）。</div></div>';
 }
 function openTrendMonth(key){
   const m = trendData().months.find(x => x.key === key);
